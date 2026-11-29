@@ -1,4 +1,6 @@
-# Ilha Dinâmica
+# notchd
+
+*Um daemon que mora no notch, como o `launchd` e o `sshd`.*
 
 Transforma o notch do MacBook numa ilha com widgets. Passe o mouse no notch e ele se abre com o que você escolher: hábitos do dia, agenda, pomodoro, Spotify, o limite de uso do Claude e mais. Enquanto o Claude Code trabalha, um bichinho fica pendurado no notch e te cutuca quando ele termina.
 
@@ -44,8 +46,8 @@ App nativo para macOS, feito em SwiftUI. É um projeto pessoal, de código abert
 Precisa de **macOS 14 (Sonoma) ou mais novo** e do **Xcode 15 ou mais novo**. Fica melhor num MacBook com notch, mas funciona em qualquer Mac: sem notch, ela vira uma pílula no topo da tela.
 
 ```bash
-git clone https://github.com/VitoorMF/ilha_dinamica.git
-cd ilha_dinamica
+git clone https://github.com/VitoorMF/notchd.git
+cd notchd
 xcodebuild -project NotchFerias.xcodeproj -scheme NotchFerias -configuration Release -derivedDataPath build build
 open build/Build/Products/Release/NotchFerias.app
 ```

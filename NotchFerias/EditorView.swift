@@ -220,7 +220,7 @@ private struct WidgetDetail: View {
         case .clock:
             Hint(text: "O Relógio não tem ajustes.")
         case .spotify:
-            Hint(text: "Mostra o que está tocando no app do Spotify do Mac, com capa e controles. Quando a música troca, a ilha fechada mostra a capa e um equalizador ao lado do notch por alguns segundos. Na primeira vez o macOS pergunta se a Ilha Dinâmica pode controlar o Spotify: é só permitir. O player do navegador não aparece.")
+            Hint(text: "Mostra o que está tocando no app do Spotify do Mac, com capa e controles. Quando a música troca, a ilha fechada mostra a capa e um equalizador ao lado do notch por alguns segundos. Na primeira vez o macOS pergunta se o notchd pode controlar o Spotify: é só permitir. O player do navegador não aparece.")
         case .pomodoro, .note, .countdown:
             if let config {
                 WidgetSettings(widget: config)
