@@ -1,0 +1,174 @@
+import SwiftUI
+
+/// Desenha o widget certo para cada item configurado.
+struct WidgetView: View {
+    let config: WidgetConfig
+    @ObservedObject var store: RoutineStore
+
+    var body: some View {
+        switch config.type {
+        case .today: TodayWidget(store: store)
+        case .habits: HabitsWidget(store: store)
+        case .agenda: AgendaWidget(store: store)
+        case .week: WeekWidget(store: store)
+        case .clock: ClockWidget(store: store)
+        case .pomodoro: PomodoroWidget(timer: store.pomodoro)
+        case .claude: ClaudeWidget(monitor: store.claude, now: store.now)
+        case .spotify: SpotifyWidget(spotify: store.spotify)
+        case .note: NoteWidget(config: config)
+        case .countdown: CountdownWidget(config: config, now: store.now)
+        }
+    }
+}
+
+// MARK: Semana
+
+/// Uma coluna por dia dos últimos 7: a altura é a parte dos hábitos feita naquele dia.
+struct WeekWidget: View {
+    @ObservedObject var store: RoutineStore
+
+    private static let initials = ["D", "S", "T", "Q", "Q", "S", "S"]
+
+    var body: some View {
+        let days = store.weekDays
+        let done = days.map(\.done).reduce(0, +)
+        let total = days.map(\.total).reduce(0, +)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                WidgetTitle(text: "SEMANA")
+                Spacer()
+                Text("\(done)/\(total)")
+                    .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(Color.aqua)
+            }
+
+            HStack(alignment: .bottom, spacing: 5) {
+                ForEach(Array(days.enumerated()), id: \.offset) { index, day in
+                    let isToday = index == days.count - 1
+                    let fraction = day.total > 0 ? Double(day.done) / Double(day.total) : 0
+                    VStack(spacing: 5) {
+                        GeometryReader { proxy in
+                            ZStack(alignment: .bottom) {
+                                Capsule().fill(Color.white.opacity(0.08))
+                                Capsule()
+                                    .fill(fraction >= 1 ? Color.sol : Color.aqua)
+                                    .frame(height: fraction > 0 ? max(proxy.size.width, proxy.size.height * fraction) : 0)
+                            }
+                        }
+                        .animation(.spring(duration: 0.55, bounce: 0.25), value: fraction)
+                        Text(Self.initials[(Day.calendar.component(.weekday, from: day.date) - 1) % 7])
+                            .font(.system(size: 9, weight: .bold, design: .rounded))
+                            .foregroundStyle(.white.opacity(isToday ? 0.95 : 0.4))
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
+            .padding(.top, 10)
+        }
+        .widgetTile()
+    }
+}
+
+// MARK: Relógio
+
+struct ClockWidget: View {
+    @ObservedObject var store: RoutineStore
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            WidgetTitle(text: "AGORA")
+
+            Spacer(minLength: 0)
+
+            Text(store.clockText)
+                .font(.system(size: 38, weight: .bold, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(.white)
+                .contentTransition(.numericText())
+                .minimumScaleFactor(0.7)
+                .lineLimit(1)
+            Text(store.currentBlock?.title ?? "Antes do 1º bloco")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(Color.aqua)
+                .lineLimit(1)
+
+            Spacer(minLength: 0)
+
+            Text("\(Int((store.dayFraction * 100).rounded()))% do dia")
+                .font(.system(size: 9.5, weight: .medium))
+                .foregroundStyle(.white.opacity(0.45))
+            ThinBar(fraction: store.dayFraction, tint: .aqua)
+                .padding(.top, 5)
+        }
+        .widgetTile()
+    }
+}
+
+// MARK: Nota
+
+struct NoteWidget: View {
+    let config: WidgetConfig
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Circle().fill(config.color).frame(width: 6, height: 6)
+                WidgetTitle(text: (config.title ?? "Nota").uppercased(), tint: config.color)
+            }
+            Text(config.text ?? "Escreva sua nota em Editar widgets.")
+                .font(.system(size: 13, weight: .medium, design: .rounded))
+                .foregroundStyle(.white.opacity(config.text == nil ? 0.4 : 0.9))
+                .lineSpacing(2)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .clipped()
+        }
+        .widgetTile()
+    }
+}
+
+// MARK: Contagem
+
+/// Contagem até (ou desde) uma data escolhida, com nome e cor próprios.
+struct CountdownWidget: View {
+    let config: WidgetConfig
+    let now: Date
+
+    var body: some View {
+        let target = config.date.flatMap(Day.date)
+        let days = target.map { Day.days(from: now, to: $0) }
+        VStack(alignment: .leading, spacing: 0) {
+            WidgetTitle(text: (config.title ?? "Contagem").uppercased())
+
+            Spacer(minLength: 0)
+
+            Text(days.map { "\(abs($0))" } ?? "–")
+                .font(.system(size: 46, weight: .bold, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(config.color)
+                .contentTransition(.numericText())
+                .minimumScaleFactor(0.6)
+                .lineLimit(1)
+                .frame(height: 46)
+            Text(caption(days))
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(.white.opacity(0.7))
+
+            Spacer(minLength: 0)
+
+            Text(target.map(Day.dayMonth) ?? "Escolha a data no editor")
+                .font(.system(size: 9.5, weight: .medium))
+                .foregroundStyle(.white.opacity(0.45))
+                .lineLimit(1)
+        }
+        .widgetTile()
+    }
+
+    private func caption(_ days: Int?) -> String {
+        guard let days else { return "sem data" }
+        if days == 0 { return "é hoje" }
+        let unit = abs(days) == 1 ? "dia" : "dias"
+        return days > 0 ? "\(unit) até lá" : "\(unit) atrás"
+    }
+}

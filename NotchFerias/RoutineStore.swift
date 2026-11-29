@@ -1,0 +1,285 @@
+import AppKit
+import Foundation
+import SwiftUI
+
+/// Estado da rotina: carrega/salva o JSON, calcula o dia de hoje e dispara os avisos.
+@MainActor
+final class RoutineStore: ObservableObject {
+    @Published private(set) var data: AppData
+    @Published private(set) var now: Date
+
+    var onAlert: ((IslandAlert) -> Void)?
+
+    let pomodoro = PomodoroTimer()
+    let claude = ClaudeMonitor()
+    let spotify = SpotifyMonitor()
+
+    private var timer: Timer?
+    private var lastBlockID: String?
+    private var lastDayKey: String?
+    private var wakeObserver: NSObjectProtocol?
+
+    static let fileURL: URL = {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        return base.appendingPathComponent("NotchFerias", isDirectory: true).appendingPathComponent("dados.json")
+    }()
+
+    init(now: Date = Date(), persist: Bool = true) {
+        self.now = now
+        self.persist = persist
+        self.data = persist ? Self.load() : .default
+        syncPomodoro()
+    }
+
+    private let persist: Bool
+
+    // MARK: Persistência
+
+    private static func load() -> AppData {
+        let url = fileURL
+        let fm = FileManager.default
+        guard fm.fileExists(atPath: url.path) else {
+            write(.default)
+            return .default
+        }
+        do {
+            return try JSONDecoder().decode(AppData.self, from: Data(contentsOf: url))
+        } catch {
+            // JSON inválido: guarda uma cópia e recomeça do padrão, sem perder o arquivo antigo.
+            let backup = url.deletingLastPathComponent().appendingPathComponent("dados-invalido-\(Int(Date().timeIntervalSince1970)).json")
+            try? fm.moveItem(at: url, to: backup)
+            NSLog("NotchFerias: dados.json inválido (\(error)). Cópia em \(backup.lastPathComponent).")
+            write(.default)
+            return .default
+        }
+    }
+
+    private static func write(_ data: AppData) {
+        do {
+            try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+            try encoder.encode(data).write(to: fileURL, options: .atomic)
+        } catch {
+            NSLog("NotchFerias: falha ao salvar dados.json: \(error)")
+        }
+    }
+
+    private func save() {
+        if persist { Self.write(data) }
+    }
+
+    /// Troca os dados inteiros (usado pelo editor) e salva.
+    func replace(_ newData: AppData) {
+        data = newData
+        save()
+        // Editar a agenda não é "mudou o bloco": evita um aviso falso no próximo tique.
+        lastBlockID = currentBlock?.id
+        syncPomodoro()
+    }
+
+    /// As durações do timer vêm do widget Pomodoro configurado (ou do padrão 25 / 5 / 15).
+    private func syncPomodoro() {
+        let config = data.layout.first { $0.type == .pomodoro }
+        var settings = PomodoroTimer.Settings()
+        if let minutes = config?.focusMinutes { settings.focus = minutes }
+        if let minutes = config?.breakMinutes { settings.shortBreak = minutes }
+        if let minutes = config?.longBreakMinutes { settings.longBreak = minutes }
+        pomodoro.settings = settings
+        // O Spotify só é consultado com o widget na ilha.
+        spotify.enabled = data.layout.prefix(WidgetLayout.maxCount).contains { $0.type == .spotify }
+    }
+
+    // MARK: Relógio
+
+    func start() {
+        lastBlockID = currentBlock?.id
+        lastDayKey = todayKey
+        timer = Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.tick() }
+        }
+        timer?.tolerance = 2
+        wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.tick() }
+        }
+        tick()
+    }
+
+    func tick() {
+        now = Date()
+        let key = todayKey
+
+        // Mudança de bloco da agenda (só dentro do mesmo dia; virar o dia não é aviso).
+        let blockID = currentBlock?.id
+        if key == lastDayKey, blockID != lastBlockID, let block = currentBlock {
+            let next = nextBlock.map { "Depois: \($0.time) \($0.title)" } ?? "Último bloco do dia"
+            onAlert?(IslandAlert(icon: "clock.fill", title: "Agora: \(block.title)", subtitle: "\(block.time) · \(next)", tint: .aqua))
+        }
+        lastBlockID = blockID
+        lastDayKey = key
+
+        let comps = Day.calendar.dateComponents([.hour, .weekday], from: now)
+
+        // 20h: ainda falta hábito.
+        if comps.hour == 20, !pendingHabits.isEmpty, markNotified("20h", day: key) {
+            let pending = pendingHabits
+            let title = pending.count == 1 ? "Falta 1 hábito hoje" : "Faltam \(pending.count) hábitos hoje"
+            onAlert?(IslandAlert(icon: "exclamationmark.circle.fill", title: title,
+                                 subtitle: pending.map(\.name).joined(separator: " · "), tint: .coral))
+        }
+
+        // Domingo 18h: revisão da semana.
+        if comps.weekday == 1, comps.hour == 18, markNotified("revisao", day: key) {
+            let (done, total) = weekTotals
+            onAlert?(IslandAlert(icon: "calendar", title: "Revisão da semana",
+                                 subtitle: "\(done) de \(total) hábitos feitos nos últimos 7 dias", tint: .sol))
+        }
+    }
+
+    /// Registra o aviso do dia; devolve `false` se já tinha sido disparado.
+    private func markNotified(_ name: String, day: String) -> Bool {
+        var list = data.notified[day] ?? []
+        guard !list.contains(name) else { return false }
+        list.append(name)
+        // Só o dia corrente importa: descarta os registros antigos.
+        data.notified = [day: list]
+        save()
+        return true
+    }
+
+    // MARK: Hoje
+
+    var todayKey: String { Day.key(now) }
+    var isWeekend: Bool { Day.calendar.isDateInWeekend(now) }
+
+    var examDate: Date { Day.date(data.examDate) ?? now }
+    var vacationStart: Date { Day.date(data.vacationStart) ?? now }
+    var vacationEnd: Date { Day.date(data.vacationEnd) ?? now }
+
+    var daysToExam: Int { Day.days(from: now, to: examDate) }
+
+    func habits(on date: Date) -> [Habit] {
+        let list = Day.calendar.isDateInWeekend(date) ? data.weekendHabits : data.weekdayHabits
+        let afterExam = Day.days(from: date, to: examDate) < 0
+        return list.map { habit in
+            var h = habit
+            if afterExam, let renamed = habit.nameAfterExam { h.name = renamed }
+            return h
+        }
+    }
+
+    var todayHabits: [Habit] { habits(on: now) }
+    var doneToday: Set<String> { Set(data.completions[todayKey] ?? []) }
+    var doneCount: Int { todayHabits.filter { doneToday.contains($0.id) }.count }
+    var pendingHabits: [Habit] { todayHabits.filter { !doneToday.contains($0.id) } }
+    var habitFraction: Double {
+        todayHabits.isEmpty ? 0 : Double(doneCount) / Double(todayHabits.count)
+    }
+    var isDayComplete: Bool { !todayHabits.isEmpty && pendingHabits.isEmpty }
+
+    func toggle(_ habit: Habit) {
+        let key = todayKey
+        var done = Set(data.completions[key] ?? [])
+        let wasComplete = isDayComplete
+        if done.contains(habit.id) { done.remove(habit.id) } else { done.insert(habit.id) }
+        // Mantém a ordem da lista de hábitos para o JSON ficar legível.
+        data.completions[key] = todayHabits.map(\.id).filter(done.contains)
+        save()
+        if !wasComplete, isDayComplete {
+            onAlert?(IslandAlert(icon: "sparkles", title: "Dia completo!",
+                                 subtitle: "Todos os \(todayHabits.count) hábitos feitos. Mandou bem.", tint: .sol,
+                                 mascot: .confetti))
+        }
+    }
+
+    /// Os últimos 7 dias, do mais antigo para hoje.
+    var weekDays: [(date: Date, done: Int, total: Int)] {
+        (0..<7).reversed().compactMap { offset in
+            guard let date = Day.calendar.date(byAdding: .day, value: -offset, to: now) else { return nil }
+            let list = habits(on: date)
+            let completed = Set(data.completions[Day.key(date)] ?? [])
+            return (date, list.filter { completed.contains($0.id) }.count, list.count)
+        }
+    }
+
+    /// Quanto do dia já passou, contando do primeiro bloco da agenda até a meia-noite.
+    var dayFraction: Double {
+        let start = todaySchedule.first?.minutes ?? 0
+        let span = 24 * 60 - start
+        return span > 0 ? min(max(Double(minutesNow - start) / Double(span), 0), 1) : 0
+    }
+
+    var clockText: String {
+        String(format: "%02d:%02d", minutesNow / 60, minutesNow % 60)
+    }
+
+    private var weekTotals: (done: Int, total: Int) {
+        var done = 0, total = 0
+        for offset in 0..<7 {
+            guard let date = Day.calendar.date(byAdding: .day, value: -offset, to: now) else { continue }
+            let list = habits(on: date)
+            let completed = Set(data.completions[Day.key(date)] ?? [])
+            total += list.count
+            done += list.filter { completed.contains($0.id) }.count
+        }
+        return (done, total)
+    }
+
+    // MARK: Agenda
+
+    var todaySchedule: [ScheduleBlock] {
+        (isWeekend ? data.weekendSchedule : data.weekdaySchedule).sorted { $0.minutes < $1.minutes }
+    }
+
+    private var minutesNow: Int {
+        let c = Day.calendar.dateComponents([.hour, .minute], from: now)
+        return (c.hour ?? 0) * 60 + (c.minute ?? 0)
+    }
+
+    var currentBlock: ScheduleBlock? { todaySchedule.last { $0.minutes <= minutesNow } }
+    var nextBlock: ScheduleBlock? { todaySchedule.first { $0.minutes > minutesNow } }
+
+    /// Quanto do bloco atual já passou (0...1); `nil` no último bloco, que não tem fim marcado.
+    var currentBlockFraction: Double? {
+        guard let current = currentBlock, let next = nextBlock, next.minutes > current.minutes else { return nil }
+        return Double(minutesNow - current.minutes) / Double(next.minutes - current.minutes)
+    }
+
+    /// "em 32 min", "em 1h20"
+    var timeToNextBlock: String? {
+        guard let next = nextBlock else { return nil }
+        let diff = next.minutes - minutesNow
+        if diff < 60 { return "em \(diff) min" }
+        let h = diff / 60, m = diff % 60
+        return m == 0 ? "em \(h)h" : "em \(h)h\(String(format: "%02d", m))"
+    }
+
+    // MARK: Textos
+
+    /// Rótulo da direita com a ilha fechada: "Prova 30d" e, depois da prova, os dias de férias restantes.
+    var countdownLabel: (prefix: String, value: String) {
+        if daysToExam > 0 { return (data.examLabel, "\(daysToExam)d") }
+        if daysToExam == 0 { return (data.examLabel, "hoje") }
+        let left = Day.days(from: now, to: vacationEnd)
+        return left >= 0 ? ("Férias", "\(left)d") : ("Férias", "fim")
+    }
+
+    /// Quanto das férias já passou (0 antes de começar, 1 depois de acabar).
+    var vacationFraction: Double {
+        let total = Day.days(from: vacationStart, to: vacationEnd) + 1
+        let day = Day.days(from: vacationStart, to: now) + 1
+        return total > 0 ? min(max(Double(day) / Double(total), 0), 1) : 0
+    }
+
+    var vacationStatus: String {
+        let toStart = Day.days(from: now, to: vacationStart)
+        if toStart > 1 { return "Férias começam em \(toStart) dias" }
+        if toStart == 1 { return "Férias começam amanhã" }
+        let total = Day.days(from: vacationStart, to: vacationEnd) + 1
+        let day = Day.days(from: vacationStart, to: now) + 1
+        if day <= total { return "Dia \(day) de \(total) das férias" }
+        return "Férias encerradas"
+    }
+}

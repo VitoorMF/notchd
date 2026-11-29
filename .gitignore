@@ -1,0 +1,12 @@
+# Compilação
+build/
+DerivedData/
+*.xcarchive
+
+# Xcode (estado pessoal do usuário)
+xcuserdata/
+*.xcuserstate
+*.xcscmblueprint
+
+# macOS
+.DS_Store
