@@ -167,7 +167,7 @@ final class ClaudeMonitor: ObservableObject, @unchecked Sendable {
         guard http.statusCode == 200, let data = reply.data,
               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let access = json["access_token"] as? String, !access.isEmpty else {
-            NSLog("NotchFerias: renovação do login recusada (HTTP \(http.statusCode))")
+            NSLog("notchd: renovação do login recusada (HTTP \(http.statusCode))")
             return .failure(TokenError(state: .expired("renovação recusada (\(http.statusCode)). Rode claude no Terminal e entre de novo")))
         }
 
@@ -192,7 +192,7 @@ final class ClaudeMonitor: ObservableObject, @unchecked Sendable {
                 saved = check.access == access
             }
         }
-        NSLog("NotchFerias: login do Claude renovado; gravado no Keychain: \(saved)")
+        NSLog("notchd: login do Claude renovado; gravado no Keychain: \(saved)")
         DispatchQueue.main.async { self.renewalNotSaved = !saved }
         return .success(access)
     }
@@ -249,7 +249,7 @@ final class ClaudeMonitor: ObservableObject, @unchecked Sendable {
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.setValue("oauth-2025-04-20", forHTTPHeaderField: "anthropic-beta")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.setValue("NotchFerias/1.0", forHTTPHeaderField: "User-Agent")
+        request.setValue("notchd/1.0", forHTTPHeaderField: "User-Agent")
         let session = URLSession(configuration: .ephemeral)
         session.dataTask(with: request) { [weak self] data, response, error in
             let state = Self.parse(data: data, response: response, error: error)
@@ -278,7 +278,7 @@ final class ClaudeMonitor: ObservableObject, @unchecked Sendable {
         let session = limit(root["five_hour"]), week = limit(root["seven_day"])
         if session == nil, week == nil {
             // Só os nomes dos campos, para diagnosticar se o formato mudar.
-            NSLog("NotchFerias: resposta de uso sem os campos esperados: \(root.keys.sorted())")
+            NSLog("notchd: resposta de uso sem os campos esperados: \(root.keys.sorted())")
             return .failed("formato novo")
         }
         return .ready(session: session, week: week)
@@ -298,7 +298,7 @@ final class ClaudeMonitor: ObservableObject, @unchecked Sendable {
         if case .failed = state, case .ready = usage { return }
         if usage != state { usage = state }
         // Só o resultado (percentuais ou o tipo de falha); nunca o token.
-        NSLog("NotchFerias: limite do Claude: \(String(describing: state))")
+        NSLog("notchd: limite do Claude: \(String(describing: state))")
         if case .ready(let session, _) = state, let session { announceLimit(session) }
     }
 
@@ -399,7 +399,7 @@ final class ClaudeMonitor: ObservableObject, @unchecked Sendable {
     private let root: URL
     /// Falso quando se lê uma pasta de teste: aí não se toca no Keychain nem na rede.
     private let usesAccount: Bool
-    private let queue = DispatchQueue(label: "notchferias.claude-monitor", qos: .utility)
+    private let queue = DispatchQueue(label: "notchd.claude-monitor", qos: .utility)
     private var files: [String: FileState] = [:]
     private var timer: Timer?
     private var isPreview = false

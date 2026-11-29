@@ -987,7 +987,7 @@ enum Snapshot {
         renderer.scale = 2
         guard let image = renderer.nsImage, let tiff = image.tiffRepresentation,
               let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) else {
-            NSLog("NotchFerias: falha ao renderizar o snapshot")
+            NSLog("notchd: falha ao renderizar o snapshot")
             return
         }
         try? png.write(to: url)

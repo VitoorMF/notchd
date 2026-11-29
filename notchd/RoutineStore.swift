@@ -21,7 +21,7 @@ final class RoutineStore: ObservableObject {
 
     static let fileURL: URL = {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        return base.appendingPathComponent("NotchFerias", isDirectory: true).appendingPathComponent("dados.json")
+        return base.appendingPathComponent("notchd", isDirectory: true).appendingPathComponent("dados.json")
     }()
 
     init(now: Date = Date(), persist: Bool = true) {
@@ -48,7 +48,7 @@ final class RoutineStore: ObservableObject {
             // JSON inválido: guarda uma cópia e recomeça do padrão, sem perder o arquivo antigo.
             let backup = url.deletingLastPathComponent().appendingPathComponent("dados-invalido-\(Int(Date().timeIntervalSince1970)).json")
             try? fm.moveItem(at: url, to: backup)
-            NSLog("NotchFerias: dados.json inválido (\(error)). Cópia em \(backup.lastPathComponent).")
+            NSLog("notchd: dados.json inválido (\(error)). Cópia em \(backup.lastPathComponent).")
             write(.default)
             return .default
         }
@@ -61,7 +61,7 @@ final class RoutineStore: ObservableObject {
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
             try encoder.encode(data).write(to: fileURL, options: .atomic)
         } catch {
-            NSLog("NotchFerias: falha ao salvar dados.json: \(error)")
+            NSLog("notchd: falha ao salvar dados.json: \(error)")
         }
     }
 
@@ -281,5 +281,31 @@ final class RoutineStore: ObservableObject {
         let day = Day.days(from: vacationStart, to: now) + 1
         if day <= total { return "Dia \(day) de \(total) das férias" }
         return "Férias encerradas"
+    }
+}
+
+/// O app já se chamou de outro jeito: traz os dados e os ajustes do nome antigo, uma vez só.
+/// Pode ser apagado quando ninguém mais tiver a versão antiga instalada.
+enum LegacyMigration {
+    private static let oldFolder = "NotchFerias"
+    private static let oldDomain = "local.notchferias.app"
+    private static let doneKey = "migratedFromLegacy"
+
+    static func run() {
+        let defaults = UserDefaults.standard
+        guard !defaults.bool(forKey: doneKey) else { return }
+        let manager = FileManager.default
+        let base = manager.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        let old = base.appendingPathComponent(oldFolder, isDirectory: true)
+        let new = RoutineStore.fileURL.deletingLastPathComponent()
+        if manager.fileExists(atPath: old.path), !manager.fileExists(atPath: new.path) {
+            do { try manager.moveItem(at: old, to: new) } catch { NSLog("notchd: não consegui trazer os dados antigos: \(error)") }
+        }
+        if let values = defaults.persistentDomain(forName: oldDomain) {
+            for (key, value) in values where defaults.object(forKey: key) == nil {
+                defaults.set(value, forKey: key)
+            }
+        }
+        defaults.set(true, forKey: doneKey)
     }
 }

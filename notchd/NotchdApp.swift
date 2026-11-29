@@ -4,7 +4,7 @@ import ServiceManagement
 import SwiftUI
 
 @main
-struct NotchFeriasApp: App {
+struct NotchdApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
 
     var body: some Scene {
@@ -30,7 +30,7 @@ struct MenuContent: View {
                         try SMAppService.mainApp.unregister()
                     }
                 } catch {
-                    NSLog("NotchFerias: não consegui alterar o item de login: \(error)")
+                    NSLog("notchd: não consegui alterar o item de login: \(error)")
                 }
                 let actual = SMAppService.mainApp.status == .enabled
                 if actual != openAtLogin { openAtLogin = actual }
@@ -107,7 +107,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         // Depuração: testa a gravação no Keychain com um item de teste e dados falsos.
         if CommandLine.arguments.contains("--keychain-selftest") {
-            let service = "NotchFerias-selftest", account = NSUserName()
+            let service = "notchd-selftest", account = NSUserName()
             func readBack() -> String {
                 let process = Process(), output = Pipe()
                 process.executableURL = URL(fileURLWithPath: "/usr/bin/security")
@@ -179,6 +179,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(.accessory)
         Self.shared = self
 
+        LegacyMigration.run()
         store = RoutineStore()
         store.onAlert = { [weak self] alert in self?.island.present(alert) }
         island.onEdit = { [weak self] in self?.openEditor() }

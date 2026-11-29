@@ -63,7 +63,7 @@ final class SpotifyMonitor: ObservableObject {
         }
     }
 
-    private let queue = DispatchQueue(label: "notchferias.spotify")
+    private let queue = DispatchQueue(label: "notchd.spotify")
     /// Só para o snapshot: dados fixos, sem falar com o Spotify.
     private var previewMode = false
 

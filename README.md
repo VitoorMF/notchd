@@ -48,18 +48,18 @@ Precisa de **macOS 14 (Sonoma) ou mais novo** e do **Xcode 15 ou mais novo**. Fi
 ```bash
 git clone https://github.com/VitoorMF/notchd.git
 cd notchd
-xcodebuild -project NotchFerias.xcodeproj -scheme NotchFerias -configuration Release -derivedDataPath build build
-open build/Build/Products/Release/NotchFerias.app
+xcodebuild -project notchd.xcodeproj -scheme notchd -configuration Release -derivedDataPath build build
+open build/Build/Products/Release/notchd.app
 ```
 
-Outra opção é abrir `NotchFerias.xcodeproj` no Xcode e apertar ⌘R.
+Outra opção é abrir `notchd.xcodeproj` no Xcode e apertar ⌘R.
 
 O app fica só na barra de menus, no ícone de sol, e não aparece no Dock. Pelo menu dá para:
 - abrir o editor (⌘,);
 - ligar "Abrir ao iniciar o Mac";
 - encontrar o arquivo de dados.
 
-Para tê-lo sempre à mão, copie o `NotchFerias.app` para `/Aplicativos`.
+Para tê-lo sempre à mão, copie o `notchd.app` para `/Aplicativos`.
 
 > **Por que compilar?** O app não é assinado nem notarizado pela Apple, porque isso exige uma conta de desenvolvedor paga. Compilado na sua máquina, ele abre direto. Se você baixar um `.app` pronto de outra pessoa, o macOS vai bloquear. Aí é preciso ir em **Ajustes do Sistema › Privacidade e Segurança** e clicar em **Abrir mesmo assim**.
 
@@ -67,7 +67,7 @@ Para tê-lo sempre à mão, copie o `NotchFerias.app` para `/Aplicativos`.
 
 Tudo roda no seu Mac. Não há servidor próprio, conta nem coleta de dados.
 
-- **Seus dados** (hábitos, agenda, datas e widgets) ficam em `~/Library/Application Support/NotchFerias/dados.json`.
+- **Seus dados** (hábitos, agenda, datas e widgets) ficam em `~/Library/Application Support/notchd/dados.json`.
 - **Spotify.**
   - O app conversa com o app do Spotify via AppleScript, por isso o macOS pede permissão de **Automação** uma vez.
   - Ele só faz isso com o widget na ilha e nunca abre o Spotify sozinho.
@@ -83,11 +83,11 @@ Tudo roda no seu Mac. Não há servidor próprio, conta nem coleta de dados.
 
 ## Para desenvolver
 
-O código está em `NotchFerias/`:
+O código está em `notchd/`:
 
 | Arquivo | O que tem |
 |---|---|
-| `NotchFeriasApp.swift` | App, menu, painel e ligações entre as partes |
+| `NotchdApp.swift` | App, menu, painel e ligações entre as partes |
 | `IslandModel.swift` | Estados da ilha (fechada, aviso, aberta) e geometria do notch |
 | `IslandView.swift` | Desenho da ilha, animações, arrastar widgets |
 | `Widgets.swift`, `Pomodoro.swift`, `Spotify.swift` | Widgets |
@@ -96,7 +96,7 @@ O código está em `NotchFerias/`:
 | `EditorView.swift` | Janela de edição |
 | `RoutineStore.swift`, `Models.swift` | Dados, rotina do dia e avisos |
 
-Opções úteis para testar, rodando o executável em `NotchFerias.app/Contents/MacOS/NotchFerias`:
+Opções úteis para testar, rodando o executável em `notchd.app/Contents/MacOS/notchd`:
 
 | Opção | O que faz |
 |---|---|
