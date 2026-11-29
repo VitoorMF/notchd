@@ -44,7 +44,7 @@ App nativo para macOS, feito em SwiftUI. É um projeto pessoal, de código abert
 Precisa de **macOS 14 (Sonoma) ou mais novo** e do **Xcode 15 ou mais novo**. Fica melhor num MacBook com notch, mas funciona em qualquer Mac: sem notch, ela vira uma pílula no topo da tela.
 
 ```bash
-git clone https://github.com/<seu-usuario>/ilha_dinamica.git
+git clone https://github.com/VitoorMF/ilha_dinamica.git
 cd ilha_dinamica
 xcodebuild -project NotchFerias.xcodeproj -scheme NotchFerias -configuration Release -derivedDataPath build build
 open build/Build/Products/Release/NotchFerias.app
