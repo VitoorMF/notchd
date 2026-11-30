@@ -161,6 +161,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // Com NOTCH_CLAUDE_ROOT, lê uma pasta de teste em vez dos registros de verdade.
             let testRoot = ProcessInfo.processInfo.environment["NOTCH_CLAUDE_ROOT"].map { URL(fileURLWithPath: $0) }
             let monitor = ClaudeMonitor(root: testRoot)
+            monitor.usageEnabled = true
             monitor.onFinished = { event in
                 print("TERMINOU titulo=\(event.title ?? "-") projeto=\(event.project ?? "-")")
                 fflush(stdout)

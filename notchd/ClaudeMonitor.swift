@@ -5,8 +5,11 @@ import SwiftUI
 
 /// Acompanha o Claude Code de duas formas:
 /// 1. Limite de uso do plano (janela de 5 h e semana), consultado na Anthropic com o login
-///    que o Claude Code guarda no Keychain. O token só é usado para essa consulta, só vai
-///    para api.anthropic.com, não é gravado em disco nem em log, e nunca é renovado aqui.
+///    que o Claude Code guarda no Keychain. Só acontece com "Limite de uso" ligado nos
+///    ajustes do Claude (`usageEnabled`), para o macOS não pedir acesso ao Keychain a quem não usa.
+///    O token só vai para a Anthropic (api.anthropic.com para a consulta e
+///    platform.claude.com para renovar o login vencido) e nunca aparece em log; o login
+///    renovado volta para o mesmo item do Keychain, como o Claude Code faria.
 /// 2. Fim de vez: lê os registros locais (~/.claude/projects) para avisar quando uma sessão
 ///    termina e fica esperando você.
 final class ClaudeMonitor: ObservableObject, @unchecked Sendable {
@@ -49,9 +52,28 @@ final class ClaudeMonitor: ObservableObject, @unchecked Sendable {
     /// Janela de 5 h já avisada: quando ela renova e qual o maior nível avisado (80 ou 100).
     private var alerted: (window: Date?, level: Int) = (nil, 0)
 
+    /// Ajuste "Limite de uso". Sem valor gravado, liga sozinho quando o widget entra na ilha.
+    static let usageKey = "claudeUsage"
+
+    /// Desligado, o app não toca no Keychain: quem não quer o limite nunca vê o pedido
+    /// de acesso ao login do Claude Code.
+    @Published var usageEnabled = false {
+        didSet {
+            guard usageEnabled != oldValue else { return }
+            if usageEnabled {
+                // Antes do `start()` não consulta nada (o snapshot e os testes nunca chegam lá).
+                if usageTimer != nil { refreshUsage(force: true) }
+            } else {
+                // Esquece o que tinha: nem o token nem o número antigo ficam por aí.
+                token = nil
+                if !isPreview { usage = .loading }
+            }
+        }
+    }
+
     /// Consulta o limite agora. Sem `force`, respeita um intervalo mínimo entre consultas.
     func refreshUsage(force: Bool = false) {
-        guard usesAccount, !isPreview, !fetching else { return }
+        guard usageEnabled, usesAccount, !isPreview, !fetching else { return }
         guard force || Date().timeIntervalSince(lastFetch) > 60 else { return }
         // Depois de um "Negar", não pergunta de novo sozinho: só quando você clica no widget.
         guard force || usage != .denied else { return }
@@ -710,7 +732,9 @@ struct ClaudeWidget: View {
         VStack(alignment: .leading, spacing: 0) {
             WidgetTitle(text: "CLAUDE · LIMITE")
 
-            switch monitor.usage {
+            if !monitor.usageEnabled {
+                message("Limite desligado", detail: "Clique para ligar. O notchd lê o login do Claude Code no Keychain.")
+            } else { switch monitor.usage {
             case .ready(let session, let week):
                 Spacer(minLength: 0)
                 meter("Sessão · 5 h", session)
@@ -734,15 +758,22 @@ struct ClaudeWidget: View {
                 message("Login não aceito", detail: "\(reason).")
             case .failed(let reason):
                 message("Não consegui consultar", detail: "\(reason). Clique para tentar de novo.")
-            }
+            } }
         }
         .widgetTile()
-        .opensOnClick(retries ? "Clique para tentar de novo" : "Abrir o uso no claude.ai") {
-            if retries { monitor.refreshUsage(force: true) } else { AppLink.open(AppLink.claudeUsage) }
+        .opensOnClick(!monitor.usageEnabled ? "Ligar o limite de uso" : retries ? "Clique para tentar de novo" : "Abrir o Claude") {
+            if !monitor.usageEnabled {
+                UserDefaults.standard.set(true, forKey: ClaudeMonitor.usageKey)
+                monitor.usageEnabled = true
+            } else if retries {
+                monitor.refreshUsage(force: true)
+            } else {
+                AppLink.open(AppLink.claude)
+            }
         }
     }
 
-    /// Nos erros o clique tenta de novo; no resto, abre a página de uso.
+    /// Nos erros o clique tenta de novo; no resto, abre o Claude.
     private var retries: Bool {
         switch monitor.usage {
         case .denied, .failed: true

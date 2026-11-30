@@ -25,7 +25,11 @@ struct WidgetView: View {
 // MARK: Abrir o app ligado ao widget
 
 enum AppLink {
-    static let claudeUsage = URL(string: "https://claude.ai/settings/usage")!
+    /// O app do Claude, se estiver instalado; senão, a página de uso no navegador.
+    static var claude: URL {
+        NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.anthropic.claudefordesktop")
+            ?? URL(string: "https://claude.ai/settings/usage")!
+    }
     static let clockApp = URL(fileURLWithPath: "/System/Applications/Clock.app")
 
     static func open(_ url: URL) {

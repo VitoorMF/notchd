@@ -29,7 +29,7 @@ final class SpotifyMonitor: ObservableObject {
         case denied
     }
 
-    static let bundleID = "com.spotify.client"
+    nonisolated static let bundleID = "com.spotify.client"
 
     @Published private(set) var status: Status = .closed
     @Published private(set) var track: Track?

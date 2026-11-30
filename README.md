@@ -22,6 +22,7 @@ App nativo para macOS, feito em SwiftUI. É um projeto pessoal, de código abert
   - **Pomodoro:** timer de foco e pausas, com o tempo aparecendo na ilha fechada.
   - **Claude:** o limite de uso do plano, na janela de 5 h e na semana.
   - **Tocando agora:** a música do Spotify, com capa e controles.
+  - **Água:** os copos do dia, a meta e um lembrete para beber.
   - **Nota** e **Contagem:** pode haver mais de uma de cada.
 - **Editor de arrastar.**
   - No topo fica a ilha de verdade; embaixo, uma bandeja com os widgets. Arraste um para a ilha para pôr ou para cima de outro para trocar.
@@ -53,7 +54,7 @@ App nativo para macOS, feito em SwiftUI. É um projeto pessoal, de código abert
 
 ## Instalar
 
-Precisa de **macOS 14 (Sonoma) ou mais novo** e do **Xcode 15 ou mais novo**. Fica melhor num MacBook com notch, mas funciona em qualquer Mac: sem notch, ela vira uma pílula no topo da tela.
+Precisa de **macOS 14 (Sonoma) ou mais novo** e do **Xcode 16 ou mais novo**. Fica melhor num MacBook com notch, mas funciona em qualquer Mac: sem notch, ela vira uma pílula no topo da tela.
 
 ```bash
 git clone https://github.com/VitoorMF/notchd.git
@@ -90,14 +91,23 @@ Tudo roda no seu Mac. Não há servidor próprio, conta nem coleta de dados.
   - O player do navegador não aparece.
 - **Claude.**
   - **Fim da vez e bichinho:** o app lê os registros locais do Claude Code, em `~/.claude/projects`, para saber quando uma sessão está pensando, trabalhando ou terminou. Nada disso sai do Mac.
-  - **Widget de limite:** o app usa o login do próprio Claude Code, guardado no Keychain como `Claude Code-credentials`. Com ele, consulta o uso do plano em `api.anthropic.com`.
+  - **Widget de limite:** o app usa o login do próprio Claude Code, guardado no Keychain como `Claude Code-credentials`. Com ele, consulta o uso do plano em `api.anthropic.com`. Isso só acontece com **Limite de uso** ligado nos ajustes do Claude. Ele liga sozinho quando você põe o widget do Claude na ilha; desligado, o app não toca no Keychain e os avisos de limite não aparecem.
   - **Renovação do login:** quando o login expira, o app o renova em `platform.claude.com` e grava o login novo no mesmo item do Keychain, como o Claude Code faria.
   - **Para onde vai o token:** ele só é enviado a esses dois endereços da Anthropic e nunca é registrado em log nem guardado em outro lugar.
   - **Endpoint não oficial:** o endpoint de uso não é documentado publicamente e pode mudar, e aí o widget para de funcionar.
-  - **Pedido de acesso:** na primeira vez, o macOS pergunta se o app pode acessar esse item do Keychain.
+  - **Pedido de acesso:** na primeira vez que o limite é ligado, o macOS pergunta se o app pode acessar esse item do Keychain.
   - **Pedidos de permissão (opcional):** para avisar quando o Claude Code pede permissão, o notchd pode instalar um hook em `~/.claude/settings.json`, ligado nos ajustes do Claude. Ele guarda uma cópia do arquivo original, e desligar tira o hook. O hook só grava os avisos num arquivo local em `~/Library/Application Support/notchd/`.
 
+## Desinstalar
+
+1. Nos ajustes do Claude, desligue **Pedidos de permissão** (isso tira o hook de `~/.claude/settings.json`).
+2. No menu do app, desligue **Abrir ao iniciar o Mac** e clique em **Sair**.
+3. Apague o `notchd.app` e a pasta `~/Library/Application Support/notchd`.
+
 ## Para desenvolver
+
+A assinatura padrão é ad-hoc, que compila em qualquer Mac. O porém é que, a cada recompilação, o macOS volta a pedir a senha para ler o login do Claude Code. Para evitar isso, crie um `Signing.local.xcconfig` com o seu certificado de desenvolvimento; o passo a passo está em [Signing.xcconfig](Signing.xcconfig).
+
 
 O código está em `notchd/`:
 

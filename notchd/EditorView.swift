@@ -182,10 +182,9 @@ private struct WidgetDetail: View {
         case .water: return config == nil ? nil : "Clique em Copo no widget a cada copo que beber."
         case .note: return config == nil ? nil : "Escreve aqui, aparece na ilha."
         case .habits, .week: return "Clique num hábito na ilha para marcar o dia."
-        case .claude: return "Clique no widget para abrir a página de uso do Claude."
+        case .claude: return "Clique no widget para abrir o Claude."
         case .clock: return "Clique no widget para abrir o app Relógio."
         case .spotify: return "Clique na capa para abrir o Spotify."
-        default: return nil
         }
     }
 
@@ -254,7 +253,7 @@ private struct WidgetDetail: View {
         case .agenda:
             ScheduleEditor(weekday: $data.weekdaySchedule, weekend: $data.weekendSchedule, calendar: store.calendar)
         case .claude:
-            ClaudeSettings()
+            ClaudeSettings(monitor: store.claude)
         case .clock:
             ClockSettings { open(.kind(.agenda)) }
         case .spotify:
@@ -1951,6 +1950,8 @@ private struct CalendarLink: View {
 
 /// Avisos do Claude como cartões, e o jeito do bichinho escolhido por uma prévia dele.
 private struct ClaudeSettings: View {
+    let monitor: ClaudeMonitor
+    @AppStorage(ClaudeMonitor.usageKey) private var usage = false
     @AppStorage(AppDelegate.claudeAlertsKey) private var alerts = true
     @AppStorage(Buddy.modeKey) private var buddyMode = "always"
     @State private var permissionHook = ClaudeHook.isInstalled
@@ -1967,6 +1968,10 @@ private struct ClaudeSettings: View {
             .disabled(!alerts)
             .opacity(alerts ? 1 : 0.35)
             SettingsGroup {
+                toggleRow(symbol: "gauge.with.dots.needle.67percent", tint: .aqua, title: "Limite de uso",
+                          detail: "Lê o login do Claude Code no Keychain do Mac",
+                          isOn: $usage)
+                RowDivider(inset: 50)
                 toggleRow(symbol: "bell.fill", tint: .claudeOrange, title: "Avisos do Claude",
                           detail: "Terminou a vez, fez uma pergunta ou está perto do limite",
                           isOn: $alerts)
@@ -1985,6 +1990,7 @@ private struct ClaudeSettings: View {
                  : "Sem avisos e sem bichinho. O widget continua mostrando o limite.")
                 .padding(.horizontal, 4)
         }
+        .onChange(of: usage) { _, on in monitor.usageEnabled = on }
     }
 
     private func toggleRow(symbol: String, tint: Color, title: String, detail: String, isOn: Binding<Bool>) -> some View {

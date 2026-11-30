@@ -187,7 +187,9 @@ struct BuddyView: View {
             withAnimation(.spring(duration: 0.6, bounce: 0.45)) { drop = 1 }
         } else {
             withAnimation(.easeIn(duration: 0.35)) { drop = 0 } completion: {
-                if mood == nil { shown = nil }
+                // `mood` aqui é o valor de quando a saída começou; `drop` é o estado atual.
+                // Se ele voltou no meio da saída (hover rápido), drop já é 1 e não some.
+                if drop == 0 { shown = nil }
             }
         }
     }
@@ -231,7 +233,6 @@ struct BuddySprite: View {
     // MARK: Corpo em pé
 
     private func drawStanding(_ pen: inout Pen) {
-        let u = Self.u
         // Alegria: balança de um lado para o outro, preso pelos pés.
         // Pendurado pelos pés na borda do notch, de cabeça para baixo.
         pen.flip = true

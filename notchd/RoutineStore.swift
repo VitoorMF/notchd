@@ -95,6 +95,18 @@ final class RoutineStore: ObservableObject {
         pomodoro.settings = settings
         // O Spotify só é consultado com o widget na ilha.
         spotify.enabled = data.layout.prefix(WidgetLayout.maxCount).contains { $0.type == .spotify }
+        // O login do Claude Code (Keychain) só é lido com "Limite de uso" ligado.
+        // Quem nunca mexeu no ajuste ganha ele ligado ao pôr o widget do Claude na ilha.
+        let claudeOnIsland = data.layout.prefix(WidgetLayout.maxCount).contains { $0.type == .claude }
+        let defaults = UserDefaults.standard
+        if persist {
+            if claudeOnIsland, defaults.object(forKey: ClaudeMonitor.usageKey) == nil {
+                defaults.set(true, forKey: ClaudeMonitor.usageKey)
+            }
+            claude.usageEnabled = defaults.bool(forKey: ClaudeMonitor.usageKey)
+        } else {
+            claude.usageEnabled = claudeOnIsland
+        }
     }
 
     // MARK: Relógio
@@ -309,6 +321,7 @@ final class RoutineStore: ObservableObject {
     /// O que mostrar em "Agora" quando não há bloco em andamento.
     var currentTitle: String {
         if let currentBlock { return currentBlock.title }
+        if todaySchedule.isEmpty { return "Livre" }
         return todaySchedule.first.map { $0.minutes <= minutesNow } == true ? "Livre" : "Antes do 1º bloco"
     }
 
@@ -361,6 +374,7 @@ final class RoutineStore: ObservableObject {
 
 /// O app já se chamou de outro jeito: traz os dados e os ajustes do nome antigo, uma vez só.
 /// Pode ser apagado quando ninguém mais tiver a versão antiga instalada.
+@MainActor
 enum LegacyMigration {
     private static let oldFolder = "NotchFerias"
     private static let oldDomain = "local.notchferias.app"
