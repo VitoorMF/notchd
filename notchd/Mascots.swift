@@ -194,7 +194,7 @@ struct BuddyView: View {
 }
 
 /// O desenho em pixels de um humor no instante `t` (segundos desde que entrou nele).
-private struct BuddySprite: View {
+struct BuddySprite: View {
     let mood: Buddy.Mood
     let t: TimeInterval
 

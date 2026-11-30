@@ -1,3 +1,4 @@
+import ServiceManagement
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -179,6 +180,9 @@ private struct WidgetDetail: View {
         case .pomodoro, .countdown: return config == nil ? nil : "Mudou aqui, muda no widget."
         case .note: return config == nil ? nil : "Escreve aqui, aparece na ilha."
         case .habits, .week: return "Clique num hábito na ilha para marcar o dia."
+        case .claude: return "Clique no widget para abrir a página de uso do Claude."
+        case .clock: return "Clique no widget para abrir o app Relógio."
+        case .spotify: return "Clique na capa para abrir o Spotify."
         default: return nil
         }
     }
@@ -191,7 +195,7 @@ private struct WidgetDetail: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(kind?.label ?? "Geral")
                     .font(.system(size: 18, weight: .bold, design: .rounded))
-                Text(kind?.summary ?? "Datas, avisos e ilha fechada")
+                Text(kind?.summary ?? "Ilha fechada, início com o Mac e seus dados")
                     .font(.system(size: 12))
                     .foregroundStyle(.white.opacity(0.5))
             }
@@ -218,9 +222,9 @@ private struct WidgetDetail: View {
     /// No Geral: voltar a ilha para os widgets padrão (pede confirmação).
     private var restoreSection: some View {
         VStack(alignment: .leading, spacing: 7) {
-            GroupHeader(title: "Ilha", symbol: "rectangle.3.group.fill", tint: .white.opacity(0.6))
+            GroupHeader(title: "Recomeçar", symbol: "arrow.counterclockwise", tint: .white.opacity(0.6))
             SettingsGroup {
-                SettingsRow(label: "Voltar aos widgets padrão") {
+                SettingsRow(label: "Voltar a ilha para os widgets padrão") {
                     Button("Restaurar…") { confirmRestore = true }
                         .buttonStyle(.plain)
                         .font(.system(size: 12, weight: .semibold, design: .rounded))
@@ -239,20 +243,20 @@ private struct WidgetDetail: View {
     @ViewBuilder private var content: some View {
         switch kind {
         case nil:
-            DatesEditor(data: $data)
+            GeneralSettings(store: store, open: open)
         case .today:
             DatesEditor(data: $data, parts: [.vacation, .exam])
         case .habits, .week:
-            HabitsEditor(weekday: $data.weekdayHabits, weekend: $data.weekendHabits)
+            HabitsEditor(weekday: $data.weekdayHabits, weekend: $data.weekendHabits, completions: $data.completions)
             if kind == .week { Hint(text: "A Semana mostra estes mesmos hábitos, dos últimos 7 dias.") }
         case .agenda:
             ScheduleEditor(weekday: $data.weekdaySchedule, weekend: $data.weekendSchedule, calendar: store.calendar)
         case .claude:
-            DatesEditor(data: $data, parts: [.alerts])
+            ClaudeSettings()
         case .clock:
-            Hint(text: "O Relógio não tem ajustes.")
+            ClockSettings { open(.kind(.agenda)) }
         case .spotify:
-            Hint(text: "Mostra o que está tocando no app do Spotify do Mac, com capa e controles. Quando a música troca, a ilha fechada mostra a capa e um equalizador ao lado do notch por alguns segundos. Na primeira vez o macOS pergunta se o notchd pode controlar o Spotify: é só permitir. O player do navegador não aparece.")
+            SpotifySettings(spotify: store.spotify, onIsland: widgets.prefix(WidgetLayout.maxCount).contains { $0.type == .spotify })
         case .pomodoro, .note, .countdown:
             if let config {
                 WidgetSettings(widget: config)
@@ -1265,6 +1269,7 @@ private func plural(_ n: Int, _ one: String, _ many: String) -> String { "\(n) \
 private struct HabitsEditor: View {
     @Binding var weekday: [Habit]
     @Binding var weekend: [Habit]
+    @Binding var completions: [String: [String]]
     @State private var showWeekend = Day.calendar.isDateInWeekend(Date())
     @State private var dragging: String?
 
@@ -1281,9 +1286,11 @@ private struct HabitsEditor: View {
                     .foregroundStyle(.white.opacity(0.4))
             }
             SettingsGroup {
+                WeekHeader(days: week, weekend: showWeekend)
+                RowDivider(inset: 14)
                 ForEach(list) { $habit in
                     if habit.id != list.wrappedValue.first?.id { RowDivider(inset: 50) }
-                    HabitEditRow(habit: $habit) {
+                    HabitEditRow(habit: $habit, week: week, weekend: showWeekend, completions: $completions) {
                         list.wrappedValue.removeAll { $0.id == habit.id }
                     }
                     .opacity(dragging == habit.id ? 0.4 : 1)
@@ -1298,7 +1305,7 @@ private struct HabitsEditor: View {
                     list.wrappedValue.append(Habit(id: UUID().uuidString, name: "Novo hábito", nameAfterExam: nil, icon: "star.fill"))
                 }
             }
-            Hint(text: "Arraste uma linha para mudar a ordem no widget. O campo com o capelo é o nome que o hábito passa a ter depois do evento.")
+            Hint(text: "Clique nas bolinhas para marcar ou desmarcar um dia da última semana. Arraste uma linha para mudar a ordem no widget. O campo com o capelo é o nome que o hábito passa a ter depois do evento.")
                 .padding(.leading, 4)
         }
         .animation(.spring(duration: 0.35, bounce: 0.15), value: list.wrappedValue.map(\.id))
@@ -1306,18 +1313,113 @@ private struct HabitsEditor: View {
             if dragging != nil, NSEvent.pressedMouseButtons == 0 { dragging = nil }
         }
     }
+
+    /// Os últimos 7 dias, do mais antigo até hoje.
+    private var week: [Date] {
+        let today = Day.calendar.startOfDay(for: Date())
+        return (0..<7).reversed().compactMap { Day.calendar.date(byAdding: .day, value: -$0, to: today) }
+    }
+}
+
+/// Iniciais dos últimos 7 dias, em cima das bolinhas de cada hábito.
+private struct WeekHeader: View {
+    let days: [Date]
+    let weekend: Bool
+
+    static let initials = ["D", "S", "T", "Q", "Q", "S", "S"]
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Text(weekend ? "Hábitos do fim de semana" : "Hábitos dos dias úteis")
+                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                .foregroundStyle(.white.opacity(0.4))
+            Spacer()
+            ForEach(days, id: \.self) { day in
+                let isToday = Day.calendar.isDateInToday(day)
+                Text(Self.initials[(Day.calendar.component(.weekday, from: day) - 1) % 7])
+                    .font(.system(size: 10, weight: isToday ? .heavy : .semibold, design: .rounded))
+                    .foregroundStyle(isToday ? Color.aqua : .white.opacity(Day.calendar.isDateInWeekend(day) == weekend ? 0.45 : 0.15))
+                    .frame(width: WeekDots.cell)
+            }
+            Color.clear.frame(width: 32)
+        }
+        .padding(.leading, 14)
+        .padding(.trailing, 8)
+        .frame(height: 30)
+    }
+}
+
+/// Uma bolinha por dia: cheia se o hábito foi feito; clicar marca ou desmarca.
+/// Dias do outro tipo (fim de semana na lista de dias úteis e vice-versa) ficam apagados.
+private struct WeekDots: View {
+    let habitID: String
+    let days: [Date]
+    let weekend: Bool
+    @Binding var completions: [String: [String]]
+
+    static let cell: CGFloat = 20
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(days, id: \.self) { day in
+                let key = Day.key(day)
+                let applies = Day.calendar.isDateInWeekend(day) == weekend
+                let done = completions[key]?.contains(habitID) == true
+                Button {
+                    var list = completions[key] ?? []
+                    if done { list.removeAll { $0 == habitID } } else { list.append(habitID) }
+                    completions[key] = list.isEmpty ? nil : list
+                } label: {
+                    Circle()
+                        .fill(done ? Color.aqua : Color.white.opacity(applies ? 0.08 : 0.03))
+                        .overlay(Circle().strokeBorder(Color.white.opacity(done || !applies ? 0 : 0.18), lineWidth: 1))
+                        .frame(width: 13, height: 13)
+                        .frame(width: Self.cell, height: 26)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(!applies)
+                .help(Day.dayMonth(day) + (done ? " · feito" : ""))
+            }
+        }
+        .animation(.snappy(duration: 0.15), value: completions)
+    }
 }
 
 private struct HabitEditRow: View {
     @Binding var habit: Habit
+    let week: [Date]
+    let weekend: Bool
+    @Binding var completions: [String: [String]]
     let onDelete: () -> Void
     @State private var hovering = false
+    @State private var editingAfter = false
 
     var body: some View {
+        let hasAfter = !(habit.nameAfterExam ?? "").isEmpty
         HStack(spacing: 6) {
             IconPicker(icon: $habit.icon)
-            InlineField(placeholder: "Nome do hábito", text: $habit.name, font: .system(size: 13.5, weight: .medium))
-            AfterExamField(text: optional($habit.nameAfterExam), rowHovering: hovering)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 2) {
+                    InlineField(placeholder: "Nome do hábito", text: $habit.name, font: .system(size: 13.5, weight: .medium))
+                    if !hasAfter && !editingAfter {
+                        Button { editingAfter = true } label: {
+                            Image(systemName: "graduationcap.fill")
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundStyle(Color.coral.opacity(0.7))
+                                .frame(width: 22, height: 22)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .opacity(hovering ? 1 : 0)
+                        .help("Dar outro nome para depois do evento")
+                    }
+                }
+                AfterExamField(text: optional($habit.nameAfterExam), open: $editingAfter)
+                    .padding(.leading, 2)
+            }
+            Spacer(minLength: 4)
+            WeekDots(habitID: habit.id, days: week, weekend: weekend, completions: $completions)
             DeleteButton(visible: hovering, action: onDelete)
         }
         .padding(.leading, 9)
@@ -1329,14 +1431,14 @@ private struct HabitEditRow: View {
     }
 }
 
-/// Nome depois da prova: só aparece quando preenchido ou com o mouse na linha.
+/// Nome depois do evento: aparece quando preenchido ou depois de clicar no capelo da linha.
 private struct AfterExamField: View {
     @Binding var text: String
-    let rowHovering: Bool
+    @Binding var open: Bool
     @FocusState private var focused: Bool
 
     var body: some View {
-        let shown = !text.isEmpty || rowHovering || focused
+        let shown = !text.isEmpty || open || focused
         HStack(spacing: 5) {
             Image(systemName: "graduationcap.fill")
                 .font(.system(size: 9.5, weight: .bold))
@@ -1353,7 +1455,11 @@ private struct AfterExamField: View {
         .background(Color.white.opacity(focused ? 0.09 : 0.05), in: Capsule())
         .overlay(Capsule().strokeBorder(Color.aqua.opacity(focused ? 0.55 : 0), lineWidth: 1))
         .opacity(shown ? 1 : 0)
+        .frame(height: shown ? nil : 0, alignment: .top)
+        .clipped()
         .animation(.easeOut(duration: 0.15), value: shown)
+        .onChange(of: open) { _, now in if now { focused = true } }
+        .onChange(of: focused) { _, now in if !now, text.isEmpty { open = false } }
         .help("Nome usado a partir do dia seguinte ao evento")
     }
 }
@@ -1774,6 +1880,365 @@ private struct CalendarLink: View {
     }
 }
 
+// MARK: - Claude, Spotify e Relógio
+
+/// Avisos do Claude como cartões, e o jeito do bichinho escolhido por uma prévia dele.
+private struct ClaudeSettings: View {
+    @AppStorage(AppDelegate.claudeAlertsKey) private var alerts = true
+    @AppStorage(Buddy.modeKey) private var buddyMode = "always"
+    @State private var permissionHook = ClaudeHook.isInstalled
+    @State private var hookError: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 10) {
+                BuddyModeCard(title: "Sempre à mostra", subtitle: "Pendurado enquanto o Claude trabalha",
+                              mood: .working, selected: buddyMode == "always") { buddyMode = "always" }
+                BuddyModeCard(title: "Só nos avisos", subtitle: "Sai do notch quando tem novidade",
+                              mood: .done, selected: buddyMode == "events") { buddyMode = "events" }
+            }
+            .disabled(!alerts)
+            .opacity(alerts ? 1 : 0.35)
+            SettingsGroup {
+                toggleRow(symbol: "bell.fill", tint: .claudeOrange, title: "Avisos do Claude",
+                          detail: "Terminou a vez, fez uma pergunta ou está perto do limite",
+                          isOn: $alerts)
+                RowDivider(inset: 50)
+                toggleRow(symbol: "hand.raised.fill", tint: .sol, title: "Pedidos de permissão",
+                          detail: "Precisa de um hook do notchd no Claude Code",
+                          isOn: Binding(get: { permissionHook }, set: setPermissionHook))
+                    .disabled(!alerts)
+                    .opacity(alerts ? 1 : 0.4)
+            }
+            if let hookError {
+                Text(hookError).font(.system(size: 11.5)).foregroundStyle(Color.coral).padding(.horizontal, 4)
+            }
+            Hint(text: alerts
+                 ? "O hook fica em ~/.claude/settings.json: o notchd guarda uma cópia do arquivo original, e desligar tira o hook."
+                 : "Sem avisos e sem bichinho. O widget continua mostrando o limite.")
+                .padding(.horizontal, 4)
+        }
+    }
+
+    private func toggleRow(symbol: String, tint: Color, title: String, detail: String, isOn: Binding<Bool>) -> some View {
+        HStack(spacing: 10) {
+            Badge(symbol: symbol, tint: tint)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(.system(size: 13, weight: .medium))
+                Text(detail).font(.system(size: 11)).foregroundStyle(.white.opacity(0.45))
+            }
+            Spacer(minLength: 8)
+            Toggle("", isOn: isOn).labelsHidden().toggleStyle(.switch).controlSize(.small)
+        }
+        .padding(.horizontal, 12)
+        .frame(minHeight: 52)
+    }
+
+    private func setPermissionHook(_ on: Bool) {
+        do {
+            if on { try ClaudeHook.install() } else { try ClaudeHook.uninstall() }
+            hookError = nil
+        } catch {
+            hookError = error.localizedDescription
+        }
+        permissionHook = ClaudeHook.isInstalled
+    }
+}
+
+/// Cartão com o notch e o bichinho animado embaixo dele.
+private struct BuddyModeCard: View {
+    let title: String
+    let subtitle: String
+    let mood: Buddy.Mood
+    let selected: Bool
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 8) {
+                ZStack(alignment: .top) {
+                    TimelineView(.animation(minimumInterval: 1 / 30)) { context in
+                        BuddySprite(mood: mood, t: context.date.timeIntervalSinceReferenceDate)
+                            .scaleEffect(1.5, anchor: .top)
+                            .frame(width: BuddySprite.size.width * 1.5, height: BuddySprite.size.height * 1.5, alignment: .top)
+                    }
+                    .padding(.top, 8)
+                    UnevenRoundedRectangle(bottomLeadingRadius: 9, bottomTrailingRadius: 9, style: .continuous)
+                        .fill(Color.black)
+                        .frame(width: 92, height: 14)
+                }
+                .frame(maxWidth: .infinity)
+                .frame(height: 92, alignment: .top)
+                .clipped()
+                VStack(spacing: 2) {
+                    Text(title).font(.system(size: 12.5, weight: .semibold, design: .rounded))
+                    Text(subtitle).font(.system(size: 10.5)).foregroundStyle(.white.opacity(0.45))
+                        .multilineTextAlignment(.center)
+                }
+                .padding(.horizontal, 8)
+                .padding(.bottom, 10)
+            }
+            .frame(maxWidth: .infinity)
+            .background(Color.white.opacity(selected ? 0.07 : hovering ? 0.05 : 0.035),
+                        in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(selected ? Color.aqua : Color.white.opacity(0.06), lineWidth: selected ? 1.5 : 1))
+            .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+    }
+}
+
+/// O Spotify não tem o que ajustar: mostra se está tudo certo e o atalho para resolver se não estiver.
+private struct SpotifySettings: View {
+    @ObservedObject var spotify: SpotifyMonitor
+    let onIsland: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            status
+            SettingsGroup {
+                info("play.circle.fill", "Capa, música e controles", "Tocar, pausar e pular direto da ilha")
+                RowDivider(inset: 50)
+                info("waveform", "Música nova na ilha fechada", "A capa e um equalizador aparecem ao lado do notch por alguns segundos")
+                RowDivider(inset: 50)
+                info("macwindow", "Só o app do Mac", "O player do navegador não aparece")
+            }
+        }
+    }
+
+    private var status: some View {
+        let (symbol, tint, title, detail, button): (String, Color, String, String, (String, () -> Void)?) = {
+            if !SpotifyMonitor.isInstalled {
+                return ("xmark.circle.fill", .coral, "Spotify não instalado", "O widget usa o app do Spotify para Mac.", nil)
+            }
+            if !onIsland {
+                return ("info.circle.fill", .white.opacity(0.6), "Fora da ilha", "O notchd só consulta o Spotify com o widget na ilha.", nil)
+            }
+            switch spotify.status {
+            case .denied:
+                return ("lock.fill", .coral, "Sem permissão", "Permita que o notchd controle o Spotify em Automação.",
+                        ("Abrir Ajustes", spotify.openAutomationSettings))
+            case .closed:
+                return ("moon.fill", .white.opacity(0.6), "Spotify fechado", "Abra o Spotify e a música aparece na ilha.",
+                        ("Abrir Spotify", spotify.openApp))
+            case .idle:
+                return ("pause.circle.fill", .white.opacity(0.6), "Nada tocando", "Dê o play no Spotify.", ("Abrir Spotify", spotify.openApp))
+            case .loaded:
+                let track = spotify.track
+                return ("checkmark.circle.fill", .spotifyGreen, track?.name ?? "Tocando", track.map { "\($0.artist) · tudo certo" } ?? "Tudo certo", nil)
+            }
+        }()
+        return HStack(spacing: 10) {
+            Image(systemName: symbol).font(.system(size: 18)).foregroundStyle(tint)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(.system(size: 13.5, weight: .semibold)).lineLimit(1)
+                Text(detail).font(.system(size: 11.5)).foregroundStyle(.white.opacity(0.5)).lineLimit(2)
+            }
+            Spacer(minLength: 8)
+            if let button {
+                PillButton(title: button.0, symbol: "arrow.up.forward", tint: .aqua, action: button.1)
+            }
+        }
+        .padding(14)
+        .background(Color.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(tint.opacity(0.25)))
+    }
+}
+
+/// Linha informativa com ícone, título e detalhe.
+private func info(_ symbol: String, _ title: String, _ detail: String) -> some View {
+    HStack(spacing: 10) {
+        Badge(symbol: symbol)
+        VStack(alignment: .leading, spacing: 1) {
+            Text(title).font(.system(size: 13, weight: .medium))
+            Text(detail).font(.system(size: 11)).foregroundStyle(.white.opacity(0.45))
+        }
+        Spacer(minLength: 0)
+    }
+    .padding(.horizontal, 12)
+    .frame(minHeight: 50)
+}
+
+/// O Relógio não tem ajustes próprios: explica de onde vem a barra do dia e leva até a Agenda.
+private struct ClockSettings: View {
+    let openAgenda: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SettingsGroup {
+                info("clock.fill", "Hora em tempo real", "Horas e minutos, no formato de 24 h")
+                RowDivider(inset: 50)
+                HStack(spacing: 0) {
+                    info("chart.bar.fill", "Quanto do dia já passou", "Conta do primeiro bloco da agenda até a meia-noite")
+                    PillButton(title: "Agenda", symbol: "arrow.right", tint: .aqua, action: openAgenda)
+                        .padding(.trailing, 12)
+                }
+                RowDivider(inset: 50)
+                info("text.alignleft", "Bloco de agora", "O título do bloco em andamento, ou Livre entre os blocos")
+            }
+            HStack(spacing: 8) {
+                PillButton(title: "Abrir Relógio", symbol: "arrow.up.forward", tint: .aqua) { AppLink.open(AppLink.clockApp) }
+                Spacer()
+            }
+        }
+    }
+}
+
+// MARK: - Geral
+
+/// Só o que vale para o app todo. O que é de um widget fica nos ajustes dele, com um atalho aqui.
+private struct GeneralSettings: View {
+    @ObservedObject var store: RoutineStore
+    let open: (EditorFocus?) -> Void
+    @AppStorage(NotchGeometry.sideLabelsKey) private var sideLabels = false
+    @AppStorage(AppDelegate.claudeAlertsKey) private var claudeAlerts = true
+    @AppStorage(Buddy.modeKey) private var buddyMode = "always"
+    @State private var openAtLogin = SMAppService.mainApp.status == .enabled
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            VStack(alignment: .leading, spacing: 7) {
+                GroupHeader(title: "Ilha fechada", symbol: "capsule.fill", tint: .aqua)
+                HStack(spacing: 10) {
+                    ClosedIslandCard(title: "Só o notch", selected: !sideLabels, store: store, labels: false) { sideLabels = false }
+                    ClosedIslandCard(title: "Resumo ao lado", selected: sideLabels, store: store, labels: true) { sideLabels = true }
+                }
+                Hint(text: "O resumo mostra os hábitos do dia à esquerda e a contagem do Rumo a… à direita. Pomodoro rodando e música nova aparecem nos dois modos.")
+                    .padding(.horizontal, 4)
+            }
+            VStack(alignment: .leading, spacing: 7) {
+                GroupHeader(title: "App", symbol: "macwindow", tint: .white.opacity(0.6))
+                SettingsGroup {
+                    SettingsRow(label: "Abrir ao iniciar o Mac") {
+                        Toggle("", isOn: Binding(get: { openAtLogin }, set: setOpenAtLogin))
+                            .labelsHidden().toggleStyle(.switch).controlSize(.small)
+                    }
+                    RowDivider()
+                    SettingsRow(label: "Arquivo de dados") {
+                        Button("Mostrar no Finder") { NSWorkspace.shared.activateFileViewerSelecting([RoutineStore.fileURL]) }
+                            .buttonStyle(.plain)
+                            .font(.system(size: 12, weight: .semibold, design: .rounded))
+                            .foregroundStyle(Color.aqua)
+                    }
+                }
+            }
+            VStack(alignment: .leading, spacing: 7) {
+                GroupHeader(title: "Nos ajustes de cada widget", symbol: "square.grid.2x2.fill", tint: .white.opacity(0.6))
+                SettingsGroup {
+                    shortcut(.today, "Evento e período", datesSummary)
+                    RowDivider(inset: 50)
+                    shortcut(.agenda, "Agenda e Calendário", agendaSummary)
+                    RowDivider(inset: 50)
+                    shortcut(.habits, "Hábitos", "\(store.data.weekdayHabits.count) nos dias úteis · \(store.data.weekendHabits.count) no fim de semana")
+                    RowDivider(inset: 50)
+                    shortcut(.claude, "Avisos do Claude", !claudeAlerts ? "Desligados"
+                             : buddyMode == "always" ? "Ligados · bichinho sempre à mostra" : "Ligados · bichinho só nos avisos")
+                }
+            }
+        }
+    }
+
+    private var datesSummary: String {
+        let days = store.daysToExam
+        let event = store.data.examLabel.isEmpty ? "Evento" : store.data.examLabel
+        let first = days > 0 ? "\(event) em \(plural(days, "dia", "dias"))" : days == 0 ? "\(event) é hoje" : "\(event) já passou"
+        return "\(first) · \(store.data.periodName)"
+    }
+
+    private var agendaSummary: String {
+        let blocks = store.data.weekdaySchedule.count + store.data.weekendSchedule.count
+        let calendar = store.calendar.access == .granted && store.calendar.enabled ? "Calendário ligado" : "Calendário desligado"
+        return "\(plural(blocks, "bloco", "blocos")) na rotina · \(calendar)"
+    }
+
+    private func shortcut(_ kind: WidgetKind, _ title: String, _ detail: String) -> some View {
+        Button { open(.kind(kind)) } label: {
+            HStack(spacing: 10) {
+                Badge(symbol: kind.icon, tint: kind.iconTint ?? .aqua)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title).font(.system(size: 13, weight: .medium))
+                    Text(detail).font(.system(size: 11)).foregroundStyle(.white.opacity(0.45)).lineLimit(1)
+                }
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(.white.opacity(0.3))
+            }
+            .padding(.horizontal, 12)
+            .frame(minHeight: 50)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func setOpenAtLogin(_ on: Bool) {
+        do {
+            if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+        } catch {
+            NSLog("notchd: não consegui alterar o item de login: \(error)")
+        }
+        openAtLogin = SMAppService.mainApp.status == .enabled
+    }
+}
+
+/// Desenho da ilha fechada, com ou sem o resumo dos lados, para escolher clicando.
+private struct ClosedIslandCard: View {
+    let title: String
+    let selected: Bool
+    @ObservedObject var store: RoutineStore
+    let labels: Bool
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 10) {
+                ZStack(alignment: .top) {
+                    LinearGradient(colors: [Color(white: 0.2), Color(white: 0.14)], startPoint: .top, endPoint: .bottom)
+                    HStack(spacing: 0) {
+                        if labels {
+                            HStack(spacing: 4) {
+                                ProgressRing(fraction: store.habitFraction, complete: store.isDayComplete)
+                                    .frame(width: 9, height: 9)
+                                Text("\(store.doneCount)/\(store.todayHabits.count)")
+                            }
+                            .frame(width: 58)
+                        }
+                        Color.clear.frame(width: 78)
+                        if labels {
+                            HStack(spacing: 3) {
+                                Text(store.countdownLabel.prefix).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
+                                Text(store.countdownLabel.value).foregroundStyle(Color.coral)
+                            }
+                            .frame(width: 58)
+                        }
+                    }
+                    .font(.system(size: 9.5, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(.white)
+                    .frame(height: 22)
+                    .background(UnevenRoundedRectangle(bottomLeadingRadius: 11, bottomTrailingRadius: 11, style: .continuous).fill(Color.black))
+                }
+                .frame(height: 64)
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                Text(title).font(.system(size: 12.5, weight: .semibold, design: .rounded))
+            }
+            .padding(10)
+            .frame(maxWidth: .infinity)
+            .background(Color.white.opacity(selected ? 0.07 : hovering ? 0.05 : 0.035),
+                        in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(selected ? Color.aqua : Color.white.opacity(0.06), lineWidth: selected ? 1.5 : 1))
+            .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+    }
+}
+
 // MARK: - Datas e avisos
 
 /// Hoje, o evento e o período numa régua só: a bandeira e as pontas do período andam arrastando, de dia em dia.
@@ -1956,16 +2421,11 @@ private struct DateRuler: View {
 }
 
 
-enum DatesPart: CaseIterable { case vacation, exam, alerts, closedIsland }
+enum DatesPart: CaseIterable { case vacation, exam }
 
 private struct DatesEditor: View {
     @Binding var data: AppData
     var parts: Set<DatesPart> = Set(DatesPart.allCases)
-    @AppStorage(NotchGeometry.sideLabelsKey) private var sideLabels = false
-    @AppStorage(AppDelegate.claudeAlertsKey) private var claudeAlerts = true
-    @AppStorage(Buddy.modeKey) private var buddyMode = "always"
-    @State private var permissionHook = ClaudeHook.isInstalled
-    @State private var hookError: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
@@ -1997,56 +2457,7 @@ private struct DatesEditor: View {
                     SettingsRow(label: "Fim") { DateField(key: $data.vacationEnd) }
                 }
             }
-            if parts.contains(.alerts) {
-                group("Avisos do Claude", symbol: "bell.fill", tint: .claudeOrange,
-                      footer: (!claudeAlerts ? "Sem avisos e sem bichinho."
-                        : buddyMode == "always"
-                        ? "O bichinho fica pendurado no notch enquanto o Claude trabalha: lâmpada pensando, capacete rodando ferramenta, balão escrevendo, mão levantada quando pergunta algo. Dorme e se esconde quando ele para."
-                        : "O bichinho fica escondido e só sai quando o Claude termina, pergunta algo ou o limite muda.")
-                        + (claudeAlerts ? " Pedidos de permissão precisam de um hook em ~/.claude/settings.json; o notchd guarda uma cópia do original, e desligar tira o hook." : "")) {
-                    SettingsRow(label: "Avisar quando terminar a vez e no limite de uso") {
-                        Toggle("", isOn: $claudeAlerts).labelsHidden().toggleStyle(.switch).controlSize(.small)
-                    }
-                    RowDivider()
-                    SettingsRow(label: "Bichinho") {
-                        CapsuleSegments(selection: $buddyMode, options: [("always", "Sempre à mostra"), ("events", "Só nos avisos")])
-                            .disabled(!claudeAlerts)
-                            .opacity(claudeAlerts ? 1 : 0.4)
-                    }
-                    RowDivider()
-                    SettingsRow(label: "Avisar também quando pedir permissão") {
-                        Toggle("", isOn: Binding(get: { permissionHook }, set: setPermissionHook))
-                            .labelsHidden().toggleStyle(.switch).controlSize(.small)
-                            .disabled(!claudeAlerts)
-                            .opacity(claudeAlerts ? 1 : 0.4)
-                    }
-                }
-                if let hookError {
-                    Text(hookError)
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(Color.coral)
-                        .padding(.horizontal, 4)
-                        .padding(.top, -14)
-                }
-            }
-            if parts.contains(.closedIsland) {
-                group("Ilha fechada", symbol: "capsule.fill", tint: .aqua, footer: nil) {
-                    SettingsRow(label: "Mostrar resumo ao lado do notch") {
-                        Toggle("", isOn: $sideLabels).labelsHidden().toggleStyle(.switch).controlSize(.small)
-                    }
-                }
-            }
         }
-    }
-
-    private func setPermissionHook(_ on: Bool) {
-        do {
-            if on { try ClaudeHook.install() } else { try ClaudeHook.uninstall() }
-            hookError = nil
-        } catch {
-            hookError = error.localizedDescription
-        }
-        permissionHook = ClaudeHook.isInstalled
     }
 
     private func group<Content: View>(_ title: String, symbol: String, tint: Color, footer: String?,
