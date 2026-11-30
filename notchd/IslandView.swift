@@ -718,7 +718,7 @@ struct TodayWidget: View {
                 .foregroundStyle(beforeExam ? Color.coral : Color.sol)
                 .contentTransition(.numericText())
                 .frame(height: 46)
-            Text(beforeExam ? "dias até a \(store.data.examLabel)" : "dias de férias")
+            Text(beforeExam ? "dias até \(store.data.examLabel)" : "dias de \(store.data.periodName.lowercased())")
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(.white.opacity(0.7))
 

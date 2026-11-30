@@ -45,6 +45,13 @@ struct AppData: Codable {
     var vacationEnd: String
     var examDate: String
     var examLabel: String
+    /// Nome do período (férias, viagem, semestre…). Opcional para arquivos antigos.
+    var periodLabel: String? = nil
+
+    var periodName: String {
+        let name = periodLabel?.trimmingCharacters(in: .whitespaces) ?? ""
+        return name.isEmpty ? "Férias" : name
+    }
     var weekdayHabits: [Habit]
     var weekendHabits: [Habit]
     var weekdaySchedule: [ScheduleBlock]
@@ -104,7 +111,7 @@ enum WidgetKind: String, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .today: return "Hoje e prova"
+        case .today: return "Rumo a…"
         case .habits: return "Hábitos"
         case .agenda: return "Agenda"
         case .week: return "Semana"
@@ -119,7 +126,7 @@ enum WidgetKind: String, CaseIterable, Identifiable {
 
     var summary: String {
         switch self {
-        case .today: return "Data de hoje e dias até a prova"
+        case .today: return "Dias até um evento e um período"
         case .habits: return "Lista de hoje, para marcar"
         case .agenda: return "Bloco de agora e o próximo"
         case .week: return "Hábitos feitos nos últimos 7 dias"

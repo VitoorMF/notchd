@@ -184,7 +184,7 @@ private struct WidgetDetail: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(kind?.label ?? "Geral")
                     .font(.system(size: 18, weight: .bold, design: .rounded))
-                Text(kind?.summary ?? "Férias, prova, avisos e ilha fechada")
+                Text(kind?.summary ?? "Datas, avisos e ilha fechada")
                     .font(.system(size: 12))
                     .foregroundStyle(.white.opacity(0.5))
             }
@@ -617,7 +617,7 @@ private struct WidgetsEditor: View {
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(.white.opacity(0.5))
                     PillButton(title: "Geral", symbol: "gearshape.fill", tint: .white.opacity(0.8)) { open(.general) }
-                        .help("Férias, prova, avisos e ilha fechada")
+                        .help("Datas, avisos e ilha fechada")
                         .padding(.leading, 6)
                 }
                 if isFull {
@@ -739,7 +739,14 @@ private struct MinuteStepper: View {
                     .font(.system(size: 12, weight: .semibold, design: .rounded))
                     .monospacedDigit()
                     .contentTransition(.numericText())
-                    .frame(minWidth: 48)
+                    .frame(minWidth: 48, minHeight: 24)
+                    .contentShape(Rectangle())
+                    .scrubbable { d, fine in
+                        let current = value ?? fallback
+                        let step = fine || (d < 0 ? current <= 10 : current < 10) ? 1 : 5
+                        value = min(180, max(1, current + d * step))
+                    }
+                    .help("Role por cima para mudar · ⌥ de 1 em 1")
                 step("plus", enabled: current < 180) { value = min(180, current + (current >= 10 ? 5 : 1)) }
             }
             .background(Color.white.opacity(0.08), in: Capsule())
@@ -1022,16 +1029,7 @@ private struct CapsuleSegments<Value: Hashable>: View {
 private struct DateField: View {
     @Binding var key: String
 
-    var body: some View {
-        DatePicker("", selection: Binding(
-            get: { Day.date(key) ?? Date() },
-            set: { key = Day.key($0) }
-        ), displayedComponents: .date)
-        .datePickerStyle(.field)
-        .labelsHidden()
-        .environment(\.locale, Locale(identifier: "pt_BR"))
-        .fixedSize()
-    }
+    var body: some View { DateScrub(key: $key) }
 }
 
 private func plural(_ n: Int, _ one: String, _ many: String) -> String { "\(n) \(n == 1 ? one : many)" }
@@ -1074,7 +1072,7 @@ private struct HabitsEditor: View {
                     list.wrappedValue.append(Habit(id: UUID().uuidString, name: "Novo hábito", nameAfterExam: nil, icon: "star.fill"))
                 }
             }
-            Hint(text: "Arraste uma linha para mudar a ordem no widget. O campo com o capelo é o nome que o hábito passa a ter depois da prova.")
+            Hint(text: "Arraste uma linha para mudar a ordem no widget. O campo com o capelo é o nome que o hábito passa a ter depois do evento.")
                 .padding(.leading, 4)
         }
         .animation(.spring(duration: 0.35, bounce: 0.15), value: list.wrappedValue.map(\.id))
@@ -1117,7 +1115,7 @@ private struct AfterExamField: View {
             Image(systemName: "graduationcap.fill")
                 .font(.system(size: 9.5, weight: .bold))
                 .foregroundStyle(Color.coral.opacity(text.isEmpty ? 0.5 : 0.9))
-            TextField("depois da prova", text: $text)
+            TextField("depois do evento", text: $text)
                 .textFieldStyle(.plain)
                 .font(.system(size: 12))
                 .foregroundStyle(.white.opacity(0.7))
@@ -1130,7 +1128,7 @@ private struct AfterExamField: View {
         .overlay(Capsule().strokeBorder(Color.aqua.opacity(focused ? 0.55 : 0), lineWidth: 1))
         .opacity(shown ? 1 : 0)
         .animation(.easeOut(duration: 0.15), value: shown)
-        .help("Nome usado a partir do dia seguinte à prova")
+        .help("Nome usado a partir do dia seguinte ao evento")
     }
 }
 
@@ -1230,11 +1228,7 @@ private struct ScheduleRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            DatePicker("", selection: timeBinding, displayedComponents: .hourAndMinute)
-                .datePickerStyle(.field)
-                .labelsHidden()
-                .environment(\.locale, Locale(identifier: "pt_BR"))
-                .fixedSize()
+            TimeScrub(time: $block.time)
             timeline
             InlineField(placeholder: "Bloco", text: $block.title,
                         font: .system(size: 13.5, weight: isNow ? .semibold : .medium))
@@ -1284,21 +1278,6 @@ private struct ScheduleRow: View {
         if m < 60 { return "\(m) min" }
         return m % 60 == 0 ? "\(m / 60) h" : "\(m / 60) h \(m % 60)"
     }
-
-    /// "HH:mm" ↔ Date, para usar o campo de hora do sistema (nunca gera hora inválida).
-    private var timeBinding: Binding<Date> {
-        Binding(
-            get: {
-                let parts = block.time.split(separator: ":").compactMap { Int($0) }
-                let hour = parts.count == 2 ? parts[0] : 0, minute = parts.count == 2 ? parts[1] : 0
-                return Day.calendar.date(bySettingHour: hour, minute: minute, second: 0, of: Date()) ?? Date()
-            },
-            set: { date in
-                let c = Day.calendar.dateComponents([.hour, .minute], from: date)
-                block.time = String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0)
-            }
-        )
-    }
 }
 
 // MARK: - Datas e avisos
@@ -1311,32 +1290,43 @@ private struct DatesEditor: View {
     @AppStorage(NotchGeometry.sideLabelsKey) private var sideLabels = false
     @AppStorage(AppDelegate.claudeAlertsKey) private var claudeAlerts = true
     @AppStorage(Buddy.modeKey) private var buddyMode = "always"
+    @State private var permissionHook = ClaudeHook.isInstalled
+    @State private var hookError: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
-            if parts.contains(.vacation) {
-                group("Férias", symbol: "sun.max.fill", tint: .sol, footer: vacationSummary) {
-                    SettingsRow(label: "Início") { DateField(key: $data.vacationStart) }
-                    RowDivider()
-                    SettingsRow(label: "Fim") { DateField(key: $data.vacationEnd) }
-                }
-            }
             if parts.contains(.exam) {
-                group("Prova", symbol: "graduationcap.fill", tint: .coral, footer: examSummary) {
+                group("Evento", symbol: "flag.fill", tint: .coral, footer: examSummary) {
                     SettingsRow(label: "Nome") {
-                        InlineField(placeholder: "Prova", text: $data.examLabel, alignment: .trailing)
-                            .frame(width: 160)
+                        InlineField(placeholder: "Prova, viagem, show…", text: $data.examLabel, alignment: .trailing)
+                            .frame(width: 180)
                     }
                     RowDivider()
                     SettingsRow(label: "Data") { DateField(key: $data.examDate) }
                 }
             }
+            if parts.contains(.vacation) {
+                group("Período", symbol: "sun.max.fill", tint: .sol, footer: vacationSummary) {
+                    SettingsRow(label: "Nome") {
+                        InlineField(placeholder: "Férias", text: Binding(
+                            get: { data.periodLabel ?? "" },
+                            set: { data.periodLabel = $0.isEmpty ? nil : $0 }
+                        ), alignment: .trailing)
+                        .frame(width: 180)
+                    }
+                    RowDivider()
+                    SettingsRow(label: "Início") { DateField(key: $data.vacationStart) }
+                    RowDivider()
+                    SettingsRow(label: "Fim") { DateField(key: $data.vacationEnd) }
+                }
+            }
             if parts.contains(.alerts) {
                 group("Avisos do Claude", symbol: "bell.fill", tint: .claudeOrange,
-                      footer: !claudeAlerts ? "Sem avisos e sem bichinho."
+                      footer: (!claudeAlerts ? "Sem avisos e sem bichinho."
                         : buddyMode == "always"
-                        ? "O bichinho fica pendurado no notch enquanto o Claude trabalha: lâmpada pensando, capacete rodando ferramenta, balão escrevendo. Dorme e se esconde quando ele para."
-                        : "O bichinho fica escondido e só sai quando o Claude termina ou o limite muda.") {
+                        ? "O bichinho fica pendurado no notch enquanto o Claude trabalha: lâmpada pensando, capacete rodando ferramenta, balão escrevendo, mão levantada quando pergunta algo. Dorme e se esconde quando ele para."
+                        : "O bichinho fica escondido e só sai quando o Claude termina, pergunta algo ou o limite muda.")
+                        + (claudeAlerts ? " Pedidos de permissão precisam de um hook em ~/.claude/settings.json; o notchd guarda uma cópia do original, e desligar tira o hook." : "")) {
                     SettingsRow(label: "Avisar quando terminar a vez e no limite de uso") {
                         Toggle("", isOn: $claudeAlerts).labelsHidden().toggleStyle(.switch).controlSize(.small)
                     }
@@ -1346,6 +1336,20 @@ private struct DatesEditor: View {
                             .disabled(!claudeAlerts)
                             .opacity(claudeAlerts ? 1 : 0.4)
                     }
+                    RowDivider()
+                    SettingsRow(label: "Avisar também quando pedir permissão") {
+                        Toggle("", isOn: Binding(get: { permissionHook }, set: setPermissionHook))
+                            .labelsHidden().toggleStyle(.switch).controlSize(.small)
+                            .disabled(!claudeAlerts)
+                            .opacity(claudeAlerts ? 1 : 0.4)
+                    }
+                }
+                if let hookError {
+                    Text(hookError)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(Color.coral)
+                        .padding(.horizontal, 4)
+                        .padding(.top, -14)
                 }
             }
             if parts.contains(.closedIsland) {
@@ -1356,6 +1360,16 @@ private struct DatesEditor: View {
                 }
             }
         }
+    }
+
+    private func setPermissionHook(_ on: Bool) {
+        do {
+            if on { try ClaudeHook.install() } else { try ClaudeHook.uninstall() }
+            hookError = nil
+        } catch {
+            hookError = error.localizedDescription
+        }
+        permissionHook = ClaudeHook.isInstalled
     }
 
     private func group<Content: View>(_ title: String, symbol: String, tint: Color, footer: String?,
@@ -1376,18 +1390,18 @@ private struct DatesEditor: View {
         let today = Date()
         let toStart = Day.days(from: today, to: start)
         let status: String
-        if toStart > 0 { status = toStart == 1 ? "começam amanhã" : "começam em \(toStart) dias" }
-        else if Day.days(from: today, to: end) >= 0 { status = "dia \(1 - toStart) de \(total)" }
-        else { status = "já acabaram" }
-        return "\(plural(total, "dia", "dias")) de férias · \(status)"
+        if toStart > 0 { status = toStart == 1 ? "começa amanhã" : "começa em \(toStart) dias" }
+        else if Day.days(from: today, to: end) >= 0 { status = "hoje é o dia \(1 - toStart) de \(total)" }
+        else { status = "já acabou" }
+        return "\(data.periodName): \(plural(total, "dia", "dias")) · \(status)"
     }
 
     private var examSummary: String? {
         guard let exam = Day.date(data.examDate) else { return nil }
         let days = Day.days(from: Date(), to: exam)
-        let name = data.examLabel.isEmpty ? "A prova" : data.examLabel
+        let name = data.examLabel.isEmpty ? "O evento" : data.examLabel
         if days > 0 { return "\(name) em \(Day.dayMonth(exam)) · faltam \(plural(days, "dia", "dias"))" }
-        if days == 0 { return "\(name) é hoje. Boa prova!" }
-        return "\(name) foi há \(plural(-days, "dia", "dias")). Depois dela, os hábitos usam o nome pós-prova."
+        if days == 0 { return "\(name) é hoje. Boa sorte!" }
+        return "\(name) foi há \(plural(-days, "dia", "dias")). Desde então, os hábitos usam o nome de depois do evento."
     }
 }

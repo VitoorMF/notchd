@@ -358,6 +358,8 @@ final class ClaudeMonitor: ObservableObject, @unchecked Sendable {
         case thinking
         /// Rodando uma ferramenta (comando, edição, busca…).
         case tool
+        /// Parado esperando você: fez uma pergunta ou mostrou um plano para aprovar.
+        case asking
         /// Escrevendo a resposta.
         case talking
         /// Terminou a vez na resposta com este id.
@@ -365,7 +367,7 @@ final class ClaudeMonitor: ObservableObject, @unchecked Sendable {
 
         var isActive: Bool {
             switch self {
-            case .thinking, .tool, .talking: return true
+            case .thinking, .tool, .asking, .talking: return true
             default: return false
             }
         }
@@ -374,7 +376,12 @@ final class ClaudeMonitor: ObservableObject, @unchecked Sendable {
     /// O que o Claude está fazendo agora, somando as sessões abertas.
     enum Activity: Equatable {
         case idle, thinking, working, talking
+        /// Esperando você: pergunta, plano para aprovar ou pedido de permissão.
+        case waiting
     }
+
+    /// Uma sessão passou a esperar você (para o som e o bichinho).
+    var onWaiting: (() -> Void)?
 
     /// Atualizado a cada leitura (3 s), na fila principal.
     @Published private(set) var activity: Activity = .idle
@@ -394,6 +401,12 @@ final class ClaudeMonitor: ObservableObject, @unchecked Sendable {
         var announcedEnd: String?
         /// Última vez que o arquivo mudou.
         var modified = Date.distantPast
+        /// Pedido de permissão avisado pelo hook e ainda sem resposta (some quando o registro anda).
+        var permissionAt: Date?
+        /// Já avisou que esta espera começou.
+        var announcedWait = false
+
+        var isWaiting: Bool { turn == .asking || (turn.isActive && permissionAt != nil) }
     }
 
     private let root: URL
@@ -404,6 +417,9 @@ final class ClaudeMonitor: ObservableObject, @unchecked Sendable {
     private var timer: Timer?
     private var isPreview = false
     private var finishedFirstScan = false
+    /// Onde o hook do Claude Code grava os avisos (nil numa pasta de teste).
+    private let hookLog: URL?
+    private var hookOffset: UInt64 = 0
 
     private static let assistantMarker = Data("\"type\":\"assistant\"".utf8)
     private static let userMarker = Data("\"type\":\"user\"".utf8)
@@ -416,6 +432,13 @@ final class ClaudeMonitor: ObservableObject, @unchecked Sendable {
 
     init(root: URL? = nil) {
         usesAccount = root == nil
+        // Numa pasta de teste, NOTCH_CLAUDE_HOOK aponta um arquivo de hook de teste.
+        hookLog = root == nil ? ClaudeHook.logURL
+            : ProcessInfo.processInfo.environment["NOTCH_CLAUDE_HOOK"].map { URL(fileURLWithPath: $0) }
+        // O que já estava gravado é de antes de abrir o app: começa do fim.
+        if let hookLog, let size = (try? FileManager.default.attributesOfItem(atPath: hookLog.path))?[.size] as? UInt64 {
+            hookOffset = size
+        }
         self.root = root ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude/projects", isDirectory: true)
     }
 
@@ -445,9 +468,11 @@ final class ClaudeMonitor: ObservableObject, @unchecked Sendable {
         queue.async { [weak self] in
             guard let self else { return }
             let finished = self.scan()
+            let startedWaiting = self.readHookLog()
             let activity = self.currentActivity()
             DispatchQueue.main.async {
                 if self.activity != activity { self.activity = activity }
+                if startedWaiting { self.onWaiting?() }
             }
             guard !finished.isEmpty else { return }
             DispatchQueue.main.async {
@@ -477,7 +502,11 @@ final class ClaudeMonitor: ObservableObject, @unchecked Sendable {
                 let known = files[url.path]
                 var state = known ?? FileState(offset: size > Self.tailBytes ? size - Self.tailBytes : 0)
                 if size < state.offset { state = FileState() } // arquivo reescrito: relê do começo
-                if size > state.offset { read(url, into: &state, skipPartialLine: known == nil && state.offset > 0) }
+                if size > state.offset {
+                    read(url, into: &state, skipPartialLine: known == nil && state.offset > 0)
+                    // O registro andou: a permissão foi respondida.
+                    state.permissionAt = nil
+                }
 
                 if known == nil, !finishedFirstScan {
                     // Já estava terminada quando o app abriu: não é novidade.
@@ -502,12 +531,17 @@ final class ClaudeMonitor: ObservableObject, @unchecked Sendable {
     /// Sessão parada há mais que isto não conta como ativa (fechou, travou ou espera permissão há tempo).
     private static let staleAfter: TimeInterval = 10 * 60
 
+    /// Esperando você dura mais: pode ter saído para um café.
+    private static let waitingStaleAfter: TimeInterval = 60 * 60
+
     private func currentActivity() -> Activity {
         let now = Date()
-        let turns = files.values
-            .filter { $0.turn.isActive && now.timeIntervalSince($0.modified) < Self.staleAfter }
-            .map(\.turn)
-        // Mais de uma sessão ao mesmo tempo: mostra a mais "ocupada".
+        let open = files.values.filter {
+            $0.turn.isActive && now.timeIntervalSince($0.modified) < ($0.isWaiting ? Self.waitingStaleAfter : Self.staleAfter)
+        }
+        // Mais de uma sessão ao mesmo tempo: esperar você vem primeiro, depois a mais "ocupada".
+        if open.contains(where: \.isWaiting) { return .waiting }
+        let turns = open.map(\.turn)
         if turns.contains(.tool) { return .working }
         if turns.contains(.talking) { return .talking }
         if turns.contains(.thinking) { return .thinking }
@@ -559,21 +593,73 @@ final class ClaudeMonitor: ObservableObject, @unchecked Sendable {
               let id = message["id"] as? String else { return }
 
         if let cwd = object["cwd"] as? String { state.cwd = cwd }
+        let content = message["content"] as? [[String: Any]] ?? []
+        // Ferramentas que param tudo esperando você responder.
+        let asks = content.contains { $0["type"] as? String == "tool_use" && Self.askingTools.contains($0["name"] as? String ?? "") }
         switch message["stop_reason"] as? String {
         case "end_turn", "stop_sequence": state.turn = .ended(id)
-        case "tool_use": state.turn = .tool
+        case "tool_use": state.turn = asks ? .asking : .tool
         default:
             // Pedaço de resposta ainda sem fim: se tem ferramenta pedida, vai rodar uma; senão, está escrevendo.
-            let content = message["content"] as? [[String: Any]] ?? []
             let types = content.compactMap { $0["type"] as? String }
             if types.contains("tool_use") {
-                state.turn = .tool
+                state.turn = asks ? .asking : .tool
             } else if !types.isEmpty, types.allSatisfy({ $0 == "thinking" || $0 == "redacted_thinking" }) {
                 state.turn = .thinking
             } else {
                 state.turn = .talking
             }
         }
+    }
+
+    private static let askingTools: Set<String> = ["AskUserQuestion", "ExitPlanMode"]
+
+    /// Lê o que o hook gravou desde a última vez e marca as sessões que pediram permissão.
+    /// Também avisa (uma vez por espera) quando alguma sessão passou a esperar você.
+    private func readHookLog() -> Bool {
+        if let hookLog, let data = try? Data(contentsOf: hookLog, options: .alwaysMapped) {
+            if UInt64(data.count) < hookOffset { hookOffset = 0 }
+            var lineStart = data.startIndex + Int(hookOffset)
+            while let newline = data[lineStart...].firstIndex(of: 0x0A) {
+                applyHookLine(data[lineStart..<newline])
+                lineStart = data.index(after: newline)
+            }
+            hookOffset = UInt64(lineStart - data.startIndex)
+            // Tudo lido e já grandinho: zera para não crescer para sempre.
+            if hookOffset > 256 << 10, hookOffset == UInt64(data.count) {
+                try? Data().write(to: hookLog)
+                hookOffset = 0
+            }
+        }
+        var started = false
+        for (path, var state) in files {
+            if state.isWaiting {
+                if !state.announcedWait, finishedFirstScan { started = true }
+                state.announcedWait = true
+            } else {
+                state.announcedWait = false
+            }
+            files[path] = state
+        }
+        return started
+    }
+
+    private func applyHookLine(_ line: Data) {
+        guard let object = try? JSONSerialization.jsonObject(with: line) as? [String: Any],
+              let time = object["t"] as? Double,
+              let event = object["e"] as? [String: Any],
+              event["hook_event_name"] as? String == "Notification",
+              let path = event["transcript_path"] as? String,
+              var state = files[path] else { return }
+        let type = event["notification_type"] as? String
+        let message = (event["message"] as? String ?? "").lowercased()
+        let asksPermission = type == "permission_prompt" || type == "elicitation_dialog"
+            || (type == nil && message.contains("permission"))
+        let date = Date(timeIntervalSince1970: time)
+        // Só vale se o registro não andou depois do aviso (senão já foi respondido).
+        guard asksPermission, state.turn.isActive, state.modified <= date.addingTimeInterval(1) else { return }
+        state.permissionAt = date
+        files[path] = state
     }
 
     private static func parseDate(_ stamp: String) -> Date? {
@@ -586,6 +672,35 @@ final class ClaudeMonitor: ObservableObject, @unchecked Sendable {
 }
 
 // MARK: - Widget
+
+/// Enquanto consulta: o formato das duas barras, pulsando de leve.
+private struct LimitSkeleton: View {
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1 / 30)) { context in
+            let pulse = 0.5 + 0.5 * sin(context.date.timeIntervalSinceReferenceDate * 3.2)
+            let fill = Color.white.opacity(0.06 + 0.07 * pulse)
+            VStack(alignment: .leading, spacing: 0) {
+                Spacer(minLength: 0)
+                row(label: 74, fill: fill)
+                Spacer(minLength: 0)
+                row(label: 52, fill: fill)
+                Spacer(minLength: 0)
+            }
+        }
+    }
+
+    private func row(label: CGFloat, fill: Color) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Capsule().fill(fill).frame(width: label, height: 9)
+                Spacer()
+                Capsule().fill(fill).frame(width: 38, height: 14)
+            }
+            Capsule().fill(fill).frame(height: 4)
+            Capsule().fill(fill).frame(width: 78, height: 7)
+        }
+    }
+}
 
 /// Só o limite de uso do plano: a janela de 5 h e a semana.
 struct ClaudeWidget: View {
@@ -610,7 +725,8 @@ struct ClaudeWidget: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             case .loading:
-                message("Consultando o limite…", detail: nil)
+                LimitSkeleton()
+                    .accessibilityLabel("Consultando o limite")
             case .noLogin:
                 message("Sem login do Claude Code", detail: "Entre no Claude Code neste Mac.")
             case .denied:
@@ -622,9 +738,17 @@ struct ClaudeWidget: View {
             }
         }
         .widgetTile()
-        .contentShape(Rectangle())
-        .onTapGesture { monitor.refreshUsage(force: true) }
-        .help("Clique para atualizar")
+        .opensOnClick(retries ? "Clique para tentar de novo" : "Abrir o uso no claude.ai") {
+            if retries { monitor.refreshUsage(force: true) } else { AppLink.open(AppLink.claudeUsage) }
+        }
+    }
+
+    /// Nos erros o clique tenta de novo; no resto, abre a página de uso.
+    private var retries: Bool {
+        switch monitor.usage {
+        case .denied, .failed: true
+        default: false
+        }
     }
 
     private func tint(_ percent: Double) -> Color {

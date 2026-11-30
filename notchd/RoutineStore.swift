@@ -263,7 +263,7 @@ final class RoutineStore: ObservableObject {
         if daysToExam > 0 { return (data.examLabel, "\(daysToExam)d") }
         if daysToExam == 0 { return (data.examLabel, "hoje") }
         let left = Day.days(from: now, to: vacationEnd)
-        return left >= 0 ? ("Férias", "\(left)d") : ("Férias", "fim")
+        return left >= 0 ? (data.periodName, "\(left)d") : (data.periodName, "fim")
     }
 
     /// Quanto das férias já passou (0 antes de começar, 1 depois de acabar).
@@ -275,12 +275,13 @@ final class RoutineStore: ObservableObject {
 
     var vacationStatus: String {
         let toStart = Day.days(from: now, to: vacationStart)
-        if toStart > 1 { return "Férias começam em \(toStart) dias" }
-        if toStart == 1 { return "Férias começam amanhã" }
+        let name = data.periodName
+        if toStart > 1 { return "\(name) em \(toStart) dias" }
+        if toStart == 1 { return "\(name) começa amanhã" }
         let total = Day.days(from: vacationStart, to: vacationEnd) + 1
         let day = Day.days(from: vacationStart, to: now) + 1
-        if day <= total { return "Dia \(day) de \(total) das férias" }
-        return "Férias encerradas"
+        if day <= total { return "\(name) · dia \(day) de \(total)" }
+        return "\(name) · acabou"
     }
 }
 

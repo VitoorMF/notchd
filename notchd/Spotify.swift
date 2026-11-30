@@ -281,6 +281,65 @@ extension Color {
     static let spotifyGreen = Color(red: 0x1E / 255, green: 0xD7 / 255, blue: 0x60 / 255)
 }
 
+/// Texto de uma linha que, se não couber, rola devagar para a esquerda e recomeça,
+/// com as bordas esmaecidas. Se couber, fica parado.
+struct MarqueeText: View {
+    let text: String
+    let font: Font
+    var speed: Double = 28   // pontos por segundo
+    var gap: CGFloat = 36
+    var pause: Double = 2.2  // parado no começo de cada volta
+    @State private var textWidth: CGFloat = 0
+    @State private var start = Date()
+
+    var body: some View {
+        GeometryReader { proxy in
+            let box = proxy.size.width
+            let overflow = textWidth > box + 1
+            Group {
+                if overflow {
+                    TimelineView(.animation(minimumInterval: 1 / 60)) { context in
+                        let travel = Double(textWidth + gap) / speed
+                        let t = context.date.timeIntervalSince(start).truncatingRemainder(dividingBy: pause + travel)
+                        let x = t < pause ? 0 : -CGFloat((t - pause) * speed)
+                        // Esmaece a esquerda só enquanto rola, para não comer a primeira letra parada.
+                        let left = min(1, -x / 12) * 0.06
+                        HStack(spacing: gap) { label; label }
+                            .offset(x: x)
+                            .frame(width: box, alignment: .leading)
+                            .mask(
+                                LinearGradient(stops: [
+                                    .init(color: left > 0 ? .clear : .black, location: 0),
+                                    .init(color: .black, location: max(0.001, left)),
+                                    .init(color: .black, location: 0.88), .init(color: .clear, location: 1),
+                                ], startPoint: .leading, endPoint: .trailing)
+                            )
+                    }
+                } else {
+                    label
+                }
+            }
+            .frame(width: box, alignment: .leading)
+        }
+        .frame(height: lineHeight)
+        .clipped()
+        .background(
+            label.hidden().fixedSize().background(GeometryReader { p in
+                Color.clear.onAppear { textWidth = p.size.width }
+                    .onChange(of: p.size.width) { _, w in textWidth = w }
+            })
+        )
+        .onChange(of: text) { _, _ in start = Date() }
+        .accessibilityLabel(text)
+    }
+
+    private var label: some View {
+        Text(text).font(font).lineLimit(1).fixedSize()
+    }
+
+    private var lineHeight: CGFloat { 17 }
+}
+
 struct SpotifyWidget: View {
     @ObservedObject var spotify: SpotifyMonitor
 
@@ -316,15 +375,16 @@ struct SpotifyWidget: View {
             HStack(spacing: 10) {
                 Artwork(image: spotify.artwork, size: 50, radius: 8)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(track.name)
-                        .font(.system(size: 13, weight: .bold, design: .rounded))
+                    MarqueeText(text: track.name, font: .system(size: 13, weight: .bold, design: .rounded))
                         .foregroundStyle(.white)
                     Text(track.artist)
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(.white.opacity(0.55))
                 }
                 .lineLimit(1)
+                Spacer(minLength: 0)
             }
+            .opensOnClick("Abrir o Spotify") { spotify.openApp() }
             .padding(.top, 10)
 
             Spacer(minLength: 6)

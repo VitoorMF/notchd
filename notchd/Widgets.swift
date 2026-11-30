@@ -21,6 +21,50 @@ struct WidgetView: View {
     }
 }
 
+// MARK: Abrir o app ligado ao widget
+
+enum AppLink {
+    static let claudeUsage = URL(string: "https://claude.ai/settings/usage")!
+    static let clockApp = URL(fileURLWithPath: "/System/Applications/Clock.app")
+
+    static func open(_ url: URL) {
+        if url.isFileURL {
+            NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
+        } else {
+            NSWorkspace.shared.open(url)
+        }
+    }
+}
+
+extension View {
+    /// Área clicável com mãozinha: abre o app (ou a página) ligado ao widget.
+    func opensOnClick(_ help: String, action: @escaping () -> Void) -> some View {
+        modifier(OpensOnClick(help: help, action: action))
+    }
+}
+
+private struct OpensOnClick: ViewModifier {
+    let help: String
+    let action: () -> Void
+    @State private var hovering = false
+
+    func body(content: Content) -> some View {
+        content
+            .contentShape(Rectangle())
+            .onTapGesture(perform: action)
+            .onHover { inside in
+                guard inside != hovering else { return }
+                hovering = inside
+                if inside { NSCursor.pointingHand.push() } else { NSCursor.pop() }
+            }
+            // A ilha pode fechar com o mouse em cima: devolve o cursor normal.
+            .onDisappear {
+                if hovering { NSCursor.pop(); hovering = false }
+            }
+            .help(help)
+    }
+}
+
 // MARK: Semana
 
 /// Uma coluna por dia dos últimos 7: a altura é a parte dos hábitos feita naquele dia.
@@ -102,6 +146,7 @@ struct ClockWidget: View {
                 .padding(.top, 5)
         }
         .widgetTile()
+        .opensOnClick("Abrir o Relógio") { AppLink.open(AppLink.clockApp) }
     }
 }
 

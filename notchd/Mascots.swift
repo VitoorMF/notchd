@@ -15,6 +15,8 @@ final class Buddy: ObservableObject {
         case talking
         /// Terminou a vez: cutuca a tela.
         case done
+        /// Esperando você (pergunta ou permissão): acena com um "?" piscando.
+        case waiting
         /// Parado, piscando.
         case idle
         /// Parado há um tempo: dorme antes de voltar para dentro.
@@ -80,7 +82,9 @@ final class Buddy: ObservableObject {
                 calmSince = Self.alwaysShown ? now : nil
                 if !Self.alwaysShown { mood = nil }
             }
-            switch Self.alwaysShown ? activity : .idle {
+            // Esperando você aparece mesmo no modo "só nos avisos": é um aviso que dura.
+            switch Self.alwaysShown || activity == .waiting ? activity : .idle {
+            case .waiting: next = .waiting; calmSince = nil
             case .working: next = .working; calmSince = nil
             case .thinking: next = .thinking; calmSince = nil
             case .talking: next = .talking; calmSince = nil
@@ -168,6 +172,7 @@ struct BuddyView: View {
         case .working: swing = 3 * sin(t * 2.2) + 2.5 * sin(t * 7.85) // acompanha a picareta
         case .done: swing = 4 * sin(t * 1.7) + 7 * BuddySprite.pokeCurve(t)
         case .sleeping: swing = 6 * sin(t * 0.9)
+        case .waiting: swing = 5 * sin(t * 2.4) + 6 * BuddySprite.waveCurve(t)
         default: swing = 4 * sin(t * 1.7)
         }
         let breath = mood == .sleeping ? sin(age * 1.6) * 0.06 : sin(age * 3.2) * 0.035
@@ -240,7 +245,14 @@ private struct BuddySprite: View {
         let reach = mood == .done ? 2.4 * Self.pokeCurve(t) : 0
         for y in armRows {
             pen.px(x0, y, Self.skin); pen.px(x0 + 1, y, Self.skin)
-            pen.rect(CGFloat(x0 + 12), CGFloat(y), 2 + reach, 1, Self.skin)
+            if mood != .waiting { pen.rect(CGFloat(x0 + 12), CGFloat(y), 2 + reach, 1, Self.skin) }
+        }
+        if mood == .waiting {
+            // Braço direito esticado para longe do notch (de ponta-cabeça, "levantar a mão"), abanando.
+            let wave = CGFloat(Self.waveCurve(t)) * 0.9
+            pen.rect(CGFloat(x0 + 12), 2, 2, 1, Self.skin)
+            pen.rect(CGFloat(x0 + 13) + wave * 0.4, -1, 1, 3, Self.skin)
+            pen.rect(CGFloat(x0) + 12.7 + wave, -2.6, 1.6, 1.6, Self.skin) // mãozinha
         }
 
         // Pernas: 3, 5, 8, 10. Mexem no idle e ao cutucar.
@@ -257,6 +269,9 @@ private struct BuddySprite: View {
         switch mood {
         case .sleeping:
             for x in eyeXs { pen.rect(CGFloat(x), eyeRow + 0.6, 1.4, 0.35, .black) }
+        case .waiting:
+            // Olhando para você, bem abertos.
+            for x in eyeXs { pen.rect(CGFloat(x) - 0.1, eyeRow - 0.1, 1.2, 1.2, .black) }
         case .thinking:
             // Olhando para cima, para a lâmpada.
             for x in eyeXs { pen.rect(CGFloat(x) + 0.3, eyeRow - 0.4, 1, 1, .black) }
@@ -279,6 +294,7 @@ private struct BuddySprite: View {
         case .thinking: drawBulb(&pen)
         case .talking: drawBubble(&pen)
         case .done: drawTaps(&pen, reach: reach)
+        case .waiting: drawQuestion(&pen)
         case .sleeping: drawZs(&pen)
         case .happy: drawSparkles(&pen)
         case .warning: drawSweat(&pen)
@@ -294,6 +310,12 @@ private struct BuddySprite: View {
             return sin(.pi * (phase - start) / length)
         }
         return max(bump(0.05, 0.2), bump(0.32, 0.2))
+    }
+
+    /// Aceno: três balançadas rápidas e uma pausa, a cada 1,6 s.
+    static func waveCurve(_ t: TimeInterval) -> Double {
+        let phase = t.truncatingRemainder(dividingBy: 1.6)
+        return phase < 0.9 ? sin(phase / 0.9 * 3 * 2 * .pi) : 0
     }
 
     private var blinking: Bool {
@@ -354,6 +376,17 @@ private struct BuddySprite: View {
             let lift = max(0, sin(t * 6 - Double(i) * 0.9)) * 0.7
             pen.rect(x + 1.2 + CGFloat(i) * 1.9, y + 1.8 - lift, 1.1, 1.1, .white)
         }
+    }
+
+    /// Balão amarelo com "?", pulsando.
+    private func drawQuestion(_ pen: inout Pen) {
+        // Embaixo do corpo, ao lado da mão: longe do notch, onde dá para ver.
+        let x = CGFloat(Self.ox) + 2.5, y: CGFloat = -4.6
+        let pulse = 0.7 + 0.3 * (0.5 + 0.5 * sin(t * 6))
+        pen.context.opacity = min(1, t / 0.3) * pulse
+        pen.round(x, y, 5.4, 5.2, radius: 1.4, Self.hat)
+        pen.rect(x + 2, y + 4.6, 1.2, 1, Self.hat) // rabinho apontando para o corpo
+        pen.text("?", x + 2.7, y + 2.6, size: 13, color: .black, weight: .black, centered: true)
     }
 
     private func drawTaps(_ pen: inout Pen, reach: CGFloat) {

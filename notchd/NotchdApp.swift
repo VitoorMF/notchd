@@ -206,6 +206,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 buddy.react(.done, for: 2.4)
             }
         }
+        // Esperando você (pergunta, plano ou permissão): som suave; o bichinho acena enquanto espera.
+        store.claude.onWaiting = {
+            MainActor.assumeIsolated {
+                guard claudeOn() else { return }
+                Self.playSoft()
+            }
+        }
         store.claude.onLimitEvent = { event in
             MainActor.assumeIsolated {
                 guard claudeOn() else { return }
@@ -284,7 +291,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 switch kind {
                 case "claude":
                     // Passa por todos os humores do bichinho, 3 s cada.
-                    let moods: [Buddy.Mood] = [.thinking, .working, .talking, .done, .warning, .error, .happy, .idle, .sleeping]
+                    let moods: [Buddy.Mood] = [.thinking, .working, .talking, .waiting, .done, .warning, .error, .happy, .idle, .sleeping]
                     for (i, mood) in moods.enumerated() {
                         DispatchQueue.main.asyncAfter(deadline: .now() + Double(i) * 3) {
                             self?.island.buddy.react(mood, for: 3.2)
