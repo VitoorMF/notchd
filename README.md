@@ -131,6 +131,8 @@ O código está em `notchd/`:
 | `EditorView.swift`, `Scrub.swift` | Janela de edição e os campos que mudam rolando |
 | `RoutineStore.swift`, `Models.swift` | Dados, rotina do dia e avisos |
 
+O ícone do app é desenhado por um script: `swift tools/make-icon.swift saida.png` gera a imagem de 1024 px, e os tamanhos menores em `notchd/Assets.xcassets` saem dela.
+
 Opções úteis para testar, rodando o executável em `notchd.app/Contents/MacOS/notchd`:
 
 | Opção | O que faz |
