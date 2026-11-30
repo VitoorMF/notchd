@@ -176,15 +176,15 @@ private struct WidgetDetail: View {
 
     private func caption(_ kind: WidgetKind) -> String? {
         switch kind {
-        case .agenda: return "A linha coral é agora. Entre um bloco e outro, o widget mostra Livre."
-        case .today: return "Hoje, o evento e o período na mesma régua."
-        case .pomodoro, .countdown: return config == nil ? nil : "Mudou aqui, muda no widget."
-        case .water: return config == nil ? nil : "Clique em Copo no widget a cada copo que beber."
-        case .note: return config == nil ? nil : "Escreve aqui, aparece na ilha."
-        case .habits, .week: return "Clique num hábito na ilha para marcar o dia."
-        case .claude: return "Clique no widget para abrir o Claude."
-        case .clock: return "Clique no widget para abrir o app Relógio."
-        case .spotify: return "Clique na capa para abrir o Spotify."
+        case .agenda: return tr("A linha coral é agora. Entre um bloco e outro, o widget mostra Livre.")
+        case .today: return tr("Hoje, o evento e o período na mesma régua.")
+        case .pomodoro, .countdown: return config == nil ? nil : tr("Mudou aqui, muda no widget.")
+        case .water: return config == nil ? nil : tr("Clique em Copo no widget a cada copo que beber.")
+        case .note: return config == nil ? nil : tr("Escreve aqui, aparece na ilha.")
+        case .habits, .week: return tr("Clique num hábito na ilha para marcar o dia.")
+        case .claude: return tr("Clique no widget para abrir o Claude.")
+        case .clock: return tr("Clique no widget para abrir o app Relógio.")
+        case .spotify: return tr("Clique na capa para abrir o Spotify.")
         }
     }
 
@@ -194,20 +194,20 @@ private struct WidgetDetail: View {
                 .scaleEffect(1.25)
                 .frame(width: 40, height: 40)
             VStack(alignment: .leading, spacing: 2) {
-                Text(kind?.label ?? "Geral")
+                Text(kind?.label ?? tr("Geral"))
                     .font(.system(size: 18, weight: .bold, design: .rounded))
-                Text(kind?.summary ?? "Ilha fechada, início com o Mac e seus dados")
+                Text(kind?.summary ?? tr("Ilha fechada, início com o Mac e seus dados"))
                     .font(.system(size: 12))
                     .foregroundStyle(.white.opacity(0.5))
             }
             Spacer()
             if let id = widgetID {
-                PillButton(title: "Tirar da ilha", symbol: "minus.circle.fill", tint: .coral) {
+                PillButton(title: tr("Tirar da ilha"), symbol: "minus.circle.fill", tint: .coral) {
                     widgets.removeAll { $0.id == id }
                     open(nil)
                 }
             } else if canAdd, let kind {
-                PillButton(title: "Pôr na ilha", symbol: "plus.circle.fill", tint: .aqua) {
+                PillButton(title: tr("Pôr na ilha"), symbol: "plus.circle.fill", tint: .aqua) {
                     let new = WidgetConfig(kind)
                     widgets.append(new)
                     open(.widget(new.id))
@@ -223,21 +223,21 @@ private struct WidgetDetail: View {
     /// No Geral: voltar a ilha para os widgets padrão (pede confirmação).
     private var restoreSection: some View {
         VStack(alignment: .leading, spacing: 7) {
-            GroupHeader(title: "Recomeçar", symbol: "arrow.counterclockwise", tint: .white.opacity(0.6))
+            GroupHeader(title: tr("Recomeçar"), symbol: "arrow.counterclockwise", tint: .white.opacity(0.6))
             SettingsGroup {
-                SettingsRow(label: "Voltar a ilha para os widgets padrão") {
-                    Button("Restaurar…") { confirmRestore = true }
+                SettingsRow(label: tr("Voltar a ilha para os widgets padrão")) {
+                    Button(tr("Restaurar…")) { confirmRestore = true }
                         .buttonStyle(.plain)
                         .font(.system(size: 12, weight: .semibold, design: .rounded))
                         .foregroundStyle(Color.coral)
                 }
             }
         }
-        .confirmationDialog("Voltar a ilha para os widgets padrão?", isPresented: $confirmRestore) {
-            Button("Restaurar", role: .destructive) { widgets = WidgetConfig.defaultLayout }
-            Button("Cancelar", role: .cancel) {}
+        .confirmationDialog(tr("Voltar a ilha para os widgets padrão?"), isPresented: $confirmRestore) {
+            Button(tr("Restaurar"), role: .destructive) { widgets = WidgetConfig.defaultLayout }
+            Button(tr("Cancelar"), role: .cancel) {}
         } message: {
-            Text("Os widgets de agora saem da ilha. Hábitos, agenda e datas continuam como estão.")
+            Text(tr("Os widgets de agora saem da ilha. Hábitos, agenda e datas continuam como estão."))
         }
     }
 
@@ -249,7 +249,7 @@ private struct WidgetDetail: View {
             DatesEditor(data: $data, parts: [.vacation, .exam])
         case .habits, .week:
             HabitsEditor(weekday: $data.weekdayHabits, weekend: $data.weekendHabits, completions: $data.completions)
-            if kind == .week { Hint(text: "A Semana mostra estes mesmos hábitos, dos últimos 7 dias.") }
+            if kind == .week { Hint(text: tr("A Semana mostra estes mesmos hábitos, dos últimos 7 dias.")) }
         case .agenda:
             ScheduleEditor(weekday: $data.weekdaySchedule, weekend: $data.weekendSchedule, calendar: store.calendar)
         case .claude:
@@ -263,10 +263,10 @@ private struct WidgetDetail: View {
                 WidgetSettings(widget: config)
             } else {
                 Hint(text: kind?.allowsMany == true
-                     ? "Cada \(kind?.label ?? "") tem os próprios ajustes: ponha na ilha e clique nele lá em cima para ajustar."
+                     ? tr("Cada \(kind?.label ?? "") tem os próprios ajustes: ponha na ilha e clique nele lá em cima para ajustar.")
                      : widgets.count >= WidgetLayout.maxCount
-                     ? "Os ajustes aparecem depois de pôr o widget na ilha. Ela está cheia: arraste este widget da bandeja por cima de outro para trocar."
-                     : "Os ajustes aparecem depois de pôr o widget na ilha: use o botão Pôr na ilha aqui em cima.")
+                     ? tr("Os ajustes aparecem depois de pôr o widget na ilha. Ela está cheia: arraste este widget da bandeja por cima de outro para trocar.")
+                     : tr("Os ajustes aparecem depois de pôr o widget na ilha: use o botão Pôr na ilha aqui em cima."))
             }
         }
     }
@@ -530,7 +530,7 @@ private struct AddSlotHint: View {
             )
             .contentShape(Circle())
             .onHover { hovering = $0 }
-            .help("Cabe mais um widget: arraste um da bandeja para a ilha")
+            .help(tr("Cabe mais um widget: arraste um da bandeja para a ilha"))
     }
 }
 
@@ -587,7 +587,7 @@ private struct ReplaceMarker: View {
                     .foregroundStyle(.black)
                     .frame(width: 46, height: 28)
                     .background(Color.aqua, in: Capsule())
-                    Text("Trocar por \(kind.label)")
+                    Text(tr("Trocar por \(kind.label)"))
                         .font(.system(size: 10.5, weight: .semibold, design: .rounded))
                         .foregroundStyle(.white)
                         .multilineTextAlignment(.center)
@@ -705,14 +705,14 @@ private struct WidgetTray: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
-                Text("Widgets")
+                Text(tr("Widgets"))
                     .font(.system(size: 13, weight: .bold, design: .rounded))
-                Text(isFull ? "Ilha cheia: solte em cima de um widget para trocar" : "Arraste para a ilha · clique para ajustar")
+                Text(isFull ? tr("Ilha cheia: solte em cima de um widget para trocar") : tr("Arraste para a ilha · clique para ajustar"))
                     .font(.system(size: 11.5))
                     .foregroundStyle(.white.opacity(0.4))
                 Spacer()
-                PillButton(title: "Geral", symbol: "gearshape.fill", tint: .white.opacity(0.8)) { open(.general) }
-                    .help("Datas, avisos, ilha fechada e restaurar")
+                PillButton(title: tr("Geral"), symbol: "gearshape.fill", tint: .white.opacity(0.8)) { open(.general) }
+                    .help(tr("Datas, avisos, ilha fechada e restaurar"))
             }
             .padding(.horizontal, 24)
 
@@ -793,8 +793,8 @@ private struct TrayItem: View {
         })
         .onTapGesture(perform: onOpen)
         .modifier(TrayDrag(enabled: !used, kind: kind, pointer: pointer, size: size, onDragStart: onDragStart))
-        .help(used ? "Já está na ilha · clique para ajustar"
-              : isFull ? "Arraste para cima de um widget da ilha para trocar" : "Arraste para a ilha · clique para ajustar")
+        .help(used ? tr("Já está na ilha · clique para ajustar")
+              : isFull ? tr("Arraste para cima de um widget da ilha para trocar") : tr("Arraste para a ilha · clique para ajustar"))
     }
 }
 
@@ -868,7 +868,7 @@ private struct SettingsSheet<Content: View>: View {
                     .contentShape(Circle())
             }
             .buttonStyle(.plain)
-            .help("Fechar (Esc)")
+            .help(tr("Fechar (Esc)"))
             .padding(12)
         }
         .padding(.top, 6)
@@ -909,9 +909,9 @@ private struct WidgetSettings: View {
         case .note:
             VStack(alignment: .leading, spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
-                    InlineField(placeholder: "Nota", text: optional($widget.title),
+                    InlineField(placeholder: tr("Nota"), text: optional($widget.title),
                                 font: .system(size: 15, weight: .semibold, design: .rounded))
-                    TextField("Escreva aqui", text: optional($widget.text), axis: .vertical)
+                    TextField(tr("Escreva aqui"), text: optional($widget.text), axis: .vertical)
                         .textFieldStyle(.plain)
                         .font(.system(size: 13.5))
                         .lineLimit(5...9)
@@ -925,7 +925,7 @@ private struct WidgetSettings: View {
             }
         case .countdown:
             VStack(alignment: .leading, spacing: 12) {
-                InlineField(placeholder: "Nome (ex.: Viagem)", text: optional($widget.title),
+                InlineField(placeholder: tr("Nome (ex.: Viagem)"), text: optional($widget.title),
                             font: .system(size: 15, weight: .semibold, design: .rounded))
                 HStack(spacing: 14) {
                     VStack(alignment: .leading, spacing: 2) {
@@ -940,8 +940,8 @@ private struct WidgetSettings: View {
                     VStack(alignment: .trailing, spacing: 8) {
                         DateField(key: Binding(get: { widget.date ?? Day.key(Date()) }, set: { widget.date = $0 }))
                         HStack(spacing: 6) {
-                            quick("+1 sem", days: 7)
-                            quick("+1 mês", days: 30)
+                            quick(tr("+1 sem"), days: 7)
+                            quick(tr("+1 mês"), days: 30)
                         }
                     }
                 }
@@ -953,24 +953,24 @@ private struct WidgetSettings: View {
         case .water:
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 10) {
-                    NumberRoll(title: "Meta · copos", value: $widget.waterGoal, fallback: 8, range: 1...20, step: 1, tint: .aqua)
-                    NumberRoll(title: "Copo · ml", value: $widget.glassML, fallback: 250, range: 50...1000, step: 50, tint: .aqua)
-                    NumberRoll(title: "Lembrete · min", value: $widget.remindMinutes, fallback: 60, range: 0...240, step: 15,
-                               tint: .sol, zeroText: "Off")
+                    NumberRoll(title: tr("Meta · copos"), value: $widget.waterGoal, fallback: 8, range: 1...20, step: 1, tint: .aqua)
+                    NumberRoll(title: tr("Copo · ml"), value: $widget.glassML, fallback: 250, range: 50...1000, step: 50, tint: .aqua)
+                    NumberRoll(title: tr("Lembrete · min"), value: $widget.remindMinutes, fallback: 60, range: 0...240, step: 15,
+                               tint: .sol, zeroText: tr("Off"))
                 }
                 let goal = widget.waterGoal ?? 8, glass = widget.glassML ?? 250, every = widget.remindMinutes ?? 60
-                Hint(text: "Meta de \(RoutineStore.liters(goal * glass)) por dia. "
-                     + (every == 0 ? "Sem lembretes." : "Das 8h às 22h, a ilha lembra de beber água se você passar \(every) min sem marcar um copo, até bater a meta."))
+                Hint(text: tr("Meta de \(RoutineStore.liters(goal * glass)) por dia. ")
+                     + (every == 0 ? tr("Sem lembretes.") : tr("Das 8h às 22h, a ilha lembra de beber água se você passar \(every) min sem marcar um copo, até bater a meta.")))
                     .padding(.leading, 4)
             }
         default:
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 10) {
-                    MinuteRoll(title: "Foco", value: $widget.focusMinutes, fallback: 25, tint: .coral)
-                    MinuteRoll(title: "Pausa", value: $widget.breakMinutes, fallback: 5, tint: .aqua)
-                    MinuteRoll(title: "Pausa longa", value: $widget.longBreakMinutes, fallback: 15, tint: .aqua)
+                    MinuteRoll(title: tr("Foco"), value: $widget.focusMinutes, fallback: 25, tint: .coral)
+                    MinuteRoll(title: tr("Pausa"), value: $widget.breakMinutes, fallback: 5, tint: .aqua)
+                    MinuteRoll(title: tr("Pausa longa"), value: $widget.longBreakMinutes, fallback: 15, tint: .aqua)
                 }
-                Hint(text: "Role ou arraste os números para cima e para baixo. A pausa longa vem a cada 4 focos.")
+                Hint(text: tr("Role ou arraste os números para cima e para baixo. A pausa longa vem a cada 4 focos."))
                     .padding(.leading, 4)
             }
         }
@@ -980,18 +980,18 @@ private struct WidgetSettings: View {
 
     private var colorRow: some View {
         HStack(spacing: 10) {
-            Text("Cor").font(.system(size: 12)).foregroundStyle(.white.opacity(0.5))
+            Text(tr("Cor")).font(.system(size: 12)).foregroundStyle(.white.opacity(0.5))
             TintDots(tint: $widget.tint)
         }
         .padding(.leading, 4)
     }
 
     private var daysText: (number: String, label: String) {
-        guard let date = widget.date.flatMap(Day.date) else { return ("–", "escolha uma data") }
+        guard let date = widget.date.flatMap(Day.date) else { return ("–", tr("escolha uma data")) }
         let days = Day.days(from: Date(), to: date)
-        if days == 0 { return ("Hoje", Day.dayMonth(date)) }
-        return days > 0 ? ("\(days)", "\(days == 1 ? "dia" : "dias") até \(Day.dayMonth(date))")
-                        : ("\(-days)", "\(days == -1 ? "dia" : "dias") desde \(Day.dayMonth(date))")
+        if days == 0 { return (tr("Hoje"), Day.dayMonth(date)) }
+        return days > 0 ? ("\(days)", tr("\(days == 1 ? tr("dia") : tr("dias")) até \(Day.dayMonth(date))"))
+                        : ("\(-days)", tr("\(days == -1 ? tr("dia") : tr("dias")) desde \(Day.dayMonth(date))"))
     }
 
     private func quick(_ title: String, days: Int) -> some View {
@@ -1053,7 +1053,7 @@ private struct NumberRoll: View {
             let v = value ?? fallback
             value = min(range.upperBound, max(range.lowerBound, v + d * (fine ? 1 : step)))
         }
-        .help("Role ou arraste para cima e para baixo · ⌥ de 1 em 1")
+        .help(tr("Role ou arraste para cima e para baixo · ⌥ de 1 em 1"))
         .animation(.snappy(duration: 0.18), value: current)
     }
 }
@@ -1082,7 +1082,7 @@ private struct MinuteRoll: View {
             Text(current > 1 ? "\(Self.down(current))" : " ")
                 .font(.system(size: 13, weight: .medium, design: .rounded))
                 .foregroundStyle(.white.opacity(hovering ? 0.35 : 0.18))
-            Text("\(title) · min")
+            Text(tr("\(title) · min"))
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(.white.opacity(0.5))
                 .padding(.top, 6)
@@ -1098,7 +1098,7 @@ private struct MinuteRoll: View {
             let v = value ?? fallback
             value = fine ? min(180, max(1, v + d)) : d > 0 ? Self.up(v) : Self.down(v)
         }
-        .help("Role ou arraste para cima e para baixo · ⌥ de 1 em 1")
+        .help(tr("Role ou arraste para cima e para baixo · ⌥ de 1 em 1"))
         .animation(.snappy(duration: 0.18), value: current)
     }
 }
@@ -1113,7 +1113,7 @@ private struct MinuteStepper: View {
         HStack(spacing: 0) {
             HStack(spacing: 0) {
                 step("minus", enabled: current > 1) { value = max(1, current - (current > 10 ? 5 : 1)) }
-                Text("\(current) min")
+                Text(tr("\(current) min"))
                     .font(.system(size: 12, weight: .semibold, design: .rounded))
                     .monospacedDigit()
                     .contentTransition(.numericText())
@@ -1124,7 +1124,7 @@ private struct MinuteStepper: View {
                         let step = fine || (d < 0 ? current <= 10 : current < 10) ? 1 : 5
                         value = min(180, max(1, current + d * step))
                     }
-                    .help("Role por cima para mudar · ⌥ de 1 em 1")
+                    .help(tr("Role por cima para mudar · ⌥ de 1 em 1"))
                 step("plus", enabled: current < 180) { value = min(180, current + (current >= 10 ? 5 : 1)) }
             }
             .background(Color.white.opacity(0.08), in: Capsule())
@@ -1149,7 +1149,7 @@ private struct TintDots: View {
     @Binding var tint: String?
 
     private static let options: [(key: String, color: Color, name: String)] = [
-        ("aqua", .aqua, "Aqua"), ("coral", .coral, "Coral"), ("sol", .sol, "Sol"),
+        ("aqua", .aqua, tr("Aqua")), ("coral", .coral, tr("Coral")), ("sol", .sol, tr("Sol")),
     ]
 
     var body: some View {
@@ -1264,7 +1264,7 @@ private struct DeleteButton: View {
         .buttonStyle(.plain)
         .opacity(visible ? 1 : 0)
         .onHover { hovering = $0 }
-        .help("Remover")
+        .help(tr("Remover"))
     }
 }
 
@@ -1328,7 +1328,10 @@ private struct DateField: View {
     var body: some View { DateScrub(key: $key) }
 }
 
-private func plural(_ n: Int, _ one: String, _ many: String) -> String { "\(n) \(n == 1 ? one : many)" }
+/// "1 dia", "3 dias": as duas formas são traduzidas pelo catálogo.
+private func plural(_ n: Int, _ one: String.LocalizationValue, _ many: String.LocalizationValue) -> String {
+    "\(n) \(n == 1 ? tr(one) : tr(many))"
+}
 
 // MARK: - Hábitos
 
@@ -1344,9 +1347,9 @@ private struct HabitsEditor: View {
         let count = list.wrappedValue.count
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                CapsuleSegments(selection: $showWeekend, options: [(false, "Dia útil"), (true, "Fim de semana")])
+                CapsuleSegments(selection: $showWeekend, options: [(false, tr("Dia útil")), (true, tr("Fim de semana"))])
                 Spacer()
-                Text("\(count) de \(NotchGeometry.maxHabitRows)")
+                Text(tr("\(count) de \(NotchGeometry.maxHabitRows)"))
                     .font(.system(size: 11, weight: .semibold, design: .rounded))
                     .monospacedDigit()
                     .foregroundStyle(.white.opacity(0.4))
@@ -1367,11 +1370,11 @@ private struct HabitsEditor: View {
                     .onDrop(of: [.text], delegate: ReorderDelegate(target: habit.id, items: list, dragging: $dragging))
                 }
                 if count > 0 { RowDivider(inset: 14) }
-                AddRow(title: "Adicionar hábito", disabled: count >= NotchGeometry.maxHabitRows) {
-                    list.wrappedValue.append(Habit(id: UUID().uuidString, name: "Novo hábito", nameAfterExam: nil, icon: "star.fill"))
+                AddRow(title: tr("Adicionar hábito"), disabled: count >= NotchGeometry.maxHabitRows) {
+                    list.wrappedValue.append(Habit(id: UUID().uuidString, name: tr("Novo hábito"), nameAfterExam: nil, icon: "star.fill"))
                 }
             }
-            Hint(text: "Clique nas bolinhas para marcar ou desmarcar um dia da última semana. Arraste uma linha para mudar a ordem no widget. O campo com o capelo é o nome que o hábito passa a ter depois do evento.")
+            Hint(text: tr("Clique nas bolinhas para marcar ou desmarcar um dia da última semana. Arraste uma linha para mudar a ordem no widget. O campo com o capelo é o nome que o hábito passa a ter depois do evento."))
                 .padding(.leading, 4)
         }
         .animation(.spring(duration: 0.35, bounce: 0.15), value: list.wrappedValue.map(\.id))
@@ -1392,11 +1395,11 @@ private struct WeekHeader: View {
     let days: [Date]
     let weekend: Bool
 
-    static let initials = ["D", "S", "T", "Q", "Q", "S", "S"]
+    static let initials = Day.calendar.veryShortWeekdaySymbols
 
     var body: some View {
         HStack(spacing: 0) {
-            Text(weekend ? "Hábitos do fim de semana" : "Hábitos dos dias úteis")
+            Text(weekend ? tr("Hábitos do fim de semana") : tr("Hábitos dos dias úteis"))
                 .font(.system(size: 11, weight: .semibold, design: .rounded))
                 .foregroundStyle(.white.opacity(0.4))
             Spacer()
@@ -1445,7 +1448,7 @@ private struct WeekDots: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(!applies)
-                .help(Day.dayMonth(day) + (done ? " · feito" : ""))
+                .help(Day.dayMonth(day) + (done ? tr(" · feito") : ""))
             }
         }
         .animation(.snappy(duration: 0.15), value: completions)
@@ -1467,7 +1470,7 @@ private struct HabitEditRow: View {
             IconPicker(icon: $habit.icon)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 2) {
-                    InlineField(placeholder: "Nome do hábito", text: $habit.name, font: .system(size: 13.5, weight: .medium))
+                    InlineField(placeholder: tr("Nome do hábito"), text: $habit.name, font: .system(size: 13.5, weight: .medium))
                     if !hasAfter && !editingAfter {
                         Button { editingAfter = true } label: {
                             Image(systemName: "graduationcap.fill")
@@ -1478,7 +1481,7 @@ private struct HabitEditRow: View {
                         }
                         .buttonStyle(.plain)
                         .opacity(hovering ? 1 : 0)
-                        .help("Dar outro nome para depois do evento")
+                        .help(tr("Dar outro nome para depois do evento"))
                     }
                 }
                 AfterExamField(text: optional($habit.nameAfterExam), open: $editingAfter)
@@ -1509,7 +1512,7 @@ private struct AfterExamField: View {
             Image(systemName: "graduationcap.fill")
                 .font(.system(size: 9.5, weight: .bold))
                 .foregroundStyle(Color.coral.opacity(text.isEmpty ? 0.5 : 0.9))
-            TextField("depois do evento", text: $text)
+            TextField(tr("depois do evento"), text: $text)
                 .textFieldStyle(.plain)
                 .font(.system(size: 12))
                 .foregroundStyle(.white.opacity(0.7))
@@ -1526,7 +1529,7 @@ private struct AfterExamField: View {
         .animation(.easeOut(duration: 0.15), value: shown)
         .onChange(of: open) { _, now in if now { focused = true } }
         .onChange(of: focused) { _, now in if !now, text.isEmpty { open = false } }
-        .help("Nome usado a partir do dia seguinte ao evento")
+        .help(tr("Nome usado a partir do dia seguinte ao evento"))
     }
 }
 
@@ -1534,11 +1537,11 @@ private struct IconPicker: View {
     @Binding var icon: String
 
     private static let options: [(symbol: String, name: String)] = [
-        ("figure.run", "Treino"), ("book.fill", "Estudo"), ("bubble.left.and.bubble.right.fill", "Conversa"),
-        ("briefcase.fill", "Trabalho"), ("moon.zzz.fill", "Sono"), ("drop.fill", "Água"),
-        ("fork.knife", "Alimentação"), ("heart.fill", "Saúde"), ("brain.head.profile", "Mente"),
-        ("pencil", "Escrita"), ("laptopcomputer", "Código"), ("dollarsign.circle.fill", "Dinheiro"),
-        ("music.note", "Música"), ("leaf.fill", "Natureza"), ("star.fill", "Outro"),
+        ("figure.run", tr("Treino")), ("book.fill", tr("Estudo")), ("bubble.left.and.bubble.right.fill", tr("Conversa")),
+        ("briefcase.fill", tr("Trabalho")), ("moon.zzz.fill", tr("Sono")), ("drop.fill", tr("Água")),
+        ("fork.knife", tr("Alimentação")), ("heart.fill", tr("Saúde")), ("brain.head.profile", tr("Mente")),
+        ("pencil", tr("Escrita")), ("laptopcomputer", tr("Código")), ("dollarsign.circle.fill", tr("Dinheiro")),
+        ("music.note", tr("Música")), ("leaf.fill", tr("Natureza")), ("star.fill", tr("Outro")),
     ]
 
     var body: some View {
@@ -1555,7 +1558,7 @@ private struct IconPicker: View {
         .buttonStyle(.plain)
         .menuIndicator(.hidden)
         .fixedSize()
-        .help("Trocar ícone")
+        .help(tr("Trocar ícone"))
     }
 }
 
@@ -1574,17 +1577,17 @@ private struct ScheduleEditor: View {
         let nowID = currentID(blocks)
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                CapsuleSegments(selection: $showWeekend, options: [(false, "Dia útil"), (true, "Fim de semana")])
+                CapsuleSegments(selection: $showWeekend, options: [(false, tr("Dia útil")), (true, tr("Fim de semana"))])
                 Spacer()
-                PillButton(title: "Bloco", symbol: "plus.circle.fill", tint: .aqua) {
+                PillButton(title: tr("Bloco"), symbol: "plus.circle.fill", tint: .aqua) {
                     let last = blocks.map(\.minutes).max() ?? 11 * 60
                     let minutes = min(last + 60, 23 * 60)
-                    list.wrappedValue.append(ScheduleBlock(time: String(format: "%02d:%02d", minutes / 60, minutes % 60), title: "Novo bloco", duration: 60))
+                    list.wrappedValue.append(ScheduleBlock(time: String(format: "%02d:%02d", minutes / 60, minutes % 60), title: tr("Novo bloco"), duration: 60))
                 }
             }
             let isToday = showWeekend == Day.calendar.isDateInWeekend(Date())
             DayTimeline(blocks: list, showNow: isToday, nowID: nowID, events: isToday ? calendar.events : [])
-            Hint(text: "Arraste um bloco para mudar a hora e puxe a borda de baixo para mudar a duração, de 15 em 15 min (com ⌥, de 5 em 5). Clique duas vezes num espaço vazio para criar um bloco ali.")
+            Hint(text: tr("Arraste um bloco para mudar a hora e puxe a borda de baixo para mudar a duração, de 15 em 15 min (com ⌥, de 5 em 5). Clique duas vezes num espaço vazio para criar um bloco ali."))
                 .padding(.leading, 4)
             CalendarLink(calendar: calendar)
                 .padding(.top, 8)
@@ -1668,7 +1671,7 @@ private struct DayTimeline: View {
                         let raw = Int(location.y / Self.hourHeight * 60) + start * 60
                         let minutes = min(23 * 60 + 45, max(0, raw / 15 * 15))
                         detach()
-                        blocks.append(ScheduleBlock(time: String(format: "%02d:%02d", minutes / 60, minutes % 60), title: "Novo bloco", duration: 60))
+                        blocks.append(ScheduleBlock(time: String(format: "%02d:%02d", minutes / 60, minutes % 60), title: tr("Novo bloco"), duration: 60))
                     }
             )
             .overlay(alignment: .topLeading) {
@@ -1752,7 +1755,7 @@ private struct TimelineBlock: View {
                 .foregroundStyle(dragStart != nil ? Color.aqua : .white.opacity(0.85))
                 .padding(.top, 5)
                 .contentTransition(.numericText())
-            InlineField(placeholder: "Bloco", text: $block.title,
+            InlineField(placeholder: tr("Bloco"), text: $block.title,
                         font: .system(size: 13, weight: isNow ? .semibold : .medium))
             Spacer(minLength: 0)
             do {
@@ -1838,7 +1841,7 @@ private struct TimelineBlock: View {
                         dragging = false
                     }
             )
-            .help("Puxe para mudar a duração")
+            .help(tr("Puxe para mudar a duração"))
     }
 
     private var durationText: String {
@@ -1888,7 +1891,7 @@ private struct EventBlock: View {
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
         .onTapGesture { AppLink.open(CalendarSource.appURL) }
-        .help("\(event.title) · \(event.calendar?.name ?? "") — clique para abrir no Calendário")
+        .help(tr("\(event.title) · \(event.calendar?.name ?? "") — clique para abrir no Calendário"))
     }
 }
 
@@ -1898,21 +1901,21 @@ private struct CalendarLink: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
-            GroupHeader(title: "Agendas do Mac", symbol: "calendar", tint: .coral)
+            GroupHeader(title: tr("Agendas do Mac"), symbol: "calendar", tint: .coral)
             SettingsGroup {
                 switch calendar.access {
                 case .notDetermined:
-                    SettingsRow(label: "Mostrar os eventos de hoje junto da rotina") {
-                        PillButton(title: "Conectar", symbol: "link", tint: .aqua) { calendar.requestAccess() }
+                    SettingsRow(label: tr("Mostrar os eventos de hoje junto da rotina")) {
+                        PillButton(title: tr("Conectar"), symbol: "link", tint: .aqua) { calendar.requestAccess() }
                     }
                 case .denied:
-                    SettingsRow(label: "O notchd não tem acesso ao Calendário") {
-                        PillButton(title: "Abrir Ajustes", symbol: "gearshape.fill", tint: .aqua) {
+                    SettingsRow(label: tr("O notchd não tem acesso ao Calendário")) {
+                        PillButton(title: tr("Abrir Ajustes"), symbol: "gearshape.fill", tint: .aqua) {
                             NSWorkspace.shared.open(CalendarSource.privacyURL)
                         }
                     }
                 case .granted:
-                    SettingsRow(label: "Mostrar os eventos de hoje") {
+                    SettingsRow(label: tr("Mostrar os eventos de hoje")) {
                         Toggle("", isOn: Binding(get: { calendar.enabled }, set: { calendar.enabled = $0 }))
                             .labelsHidden().toggleStyle(.switch).controlSize(.small)
                     }
@@ -1940,7 +1943,7 @@ private struct CalendarLink: View {
                     }
                 }
             }
-            Hint(text: "Lê o app Calendário do Mac: Google, iCloud, Outlook… Para o Google Agenda, adicione a conta em Ajustes do Sistema › Contas de Internet. Eventos de dia inteiro ficam de fora, e o notchd não muda nada nas agendas.")
+            Hint(text: tr("Lê o app Calendário do Mac: Google, iCloud, Outlook… Para o Google Agenda, adicione a conta em Ajustes do Sistema › Contas de Internet. Eventos de dia inteiro ficam de fora, e o notchd não muda nada nas agendas."))
                 .padding(.horizontal, 4)
         }
     }
@@ -1960,24 +1963,24 @@ private struct ClaudeSettings: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
-                BuddyModeCard(title: "Sempre à mostra", subtitle: "Pendurado enquanto o Claude trabalha",
+                BuddyModeCard(title: tr("Sempre à mostra"), subtitle: tr("Pendurado enquanto o Claude trabalha"),
                               mood: .working, selected: buddyMode == "always") { buddyMode = "always" }
-                BuddyModeCard(title: "Só nos avisos", subtitle: "Sai do notch quando tem novidade",
+                BuddyModeCard(title: tr("Só nos avisos"), subtitle: tr("Sai do notch quando tem novidade"),
                               mood: .done, selected: buddyMode == "events") { buddyMode = "events" }
             }
             .disabled(!alerts)
             .opacity(alerts ? 1 : 0.35)
             SettingsGroup {
-                toggleRow(symbol: "gauge.with.dots.needle.67percent", tint: .aqua, title: "Limite de uso",
-                          detail: "Lê o login do Claude Code no Keychain do Mac",
+                toggleRow(symbol: "gauge.with.dots.needle.67percent", tint: .aqua, title: tr("Limite de uso"),
+                          detail: tr("Lê o login do Claude Code no Keychain do Mac"),
                           isOn: $usage)
                 RowDivider(inset: 50)
-                toggleRow(symbol: "bell.fill", tint: .claudeOrange, title: "Avisos do Claude",
-                          detail: "Terminou a vez, fez uma pergunta ou está perto do limite",
+                toggleRow(symbol: "bell.fill", tint: .claudeOrange, title: tr("Avisos do Claude"),
+                          detail: tr("Terminou a vez, fez uma pergunta ou está perto do limite"),
                           isOn: $alerts)
                 RowDivider(inset: 50)
-                toggleRow(symbol: "hand.raised.fill", tint: .sol, title: "Pedidos de permissão",
-                          detail: "Precisa de um hook do notchd no Claude Code",
+                toggleRow(symbol: "hand.raised.fill", tint: .sol, title: tr("Pedidos de permissão"),
+                          detail: tr("Precisa de um hook do notchd no Claude Code"),
                           isOn: Binding(get: { permissionHook }, set: setPermissionHook))
                     .disabled(!alerts)
                     .opacity(alerts ? 1 : 0.4)
@@ -1986,8 +1989,8 @@ private struct ClaudeSettings: View {
                 Text(hookError).font(.system(size: 11.5)).foregroundStyle(Color.coral).padding(.horizontal, 4)
             }
             Hint(text: alerts
-                 ? "O hook fica em ~/.claude/settings.json: o notchd guarda uma cópia do arquivo original, e desligar tira o hook."
-                 : "Sem avisos e sem bichinho. O widget continua mostrando o limite.")
+                 ? tr("O hook fica em ~/.claude/settings.json: o notchd guarda uma cópia do arquivo original, e desligar tira o hook.")
+                 : tr("Sem avisos e sem bichinho. O widget continua mostrando o limite."))
                 .padding(.horizontal, 4)
         }
         .onChange(of: usage) { _, on in monitor.usageEnabled = on }
@@ -2073,11 +2076,11 @@ private struct SpotifySettings: View {
         VStack(alignment: .leading, spacing: 12) {
             status
             SettingsGroup {
-                info("play.circle.fill", "Capa, música e controles", "Tocar, pausar e pular direto da ilha")
+                info("play.circle.fill", tr("Capa, música e controles"), tr("Tocar, pausar e pular direto da ilha"))
                 RowDivider(inset: 50)
-                info("waveform", "Música nova na ilha fechada", "A capa e um equalizador aparecem ao lado do notch por alguns segundos")
+                info("waveform", tr("Música nova na ilha fechada"), tr("A capa e um equalizador aparecem ao lado do notch por alguns segundos"))
                 RowDivider(inset: 50)
-                info("macwindow", "Só o app do Mac", "O player do navegador não aparece")
+                info("macwindow", tr("Só o app do Mac"), tr("O player do navegador não aparece"))
             }
         }
     }
@@ -2085,23 +2088,23 @@ private struct SpotifySettings: View {
     private var status: some View {
         let (symbol, tint, title, detail, button): (String, Color, String, String, (String, () -> Void)?) = {
             if !SpotifyMonitor.isInstalled {
-                return ("xmark.circle.fill", .coral, "Spotify não instalado", "O widget usa o app do Spotify para Mac.", nil)
+                return ("xmark.circle.fill", .coral, tr("Spotify não instalado"), tr("O widget usa o app do Spotify para Mac."), nil)
             }
             if !onIsland {
-                return ("info.circle.fill", .white.opacity(0.6), "Fora da ilha", "O notchd só consulta o Spotify com o widget na ilha.", nil)
+                return ("info.circle.fill", .white.opacity(0.6), tr("Fora da ilha"), tr("O notchd só consulta o Spotify com o widget na ilha."), nil)
             }
             switch spotify.status {
             case .denied:
-                return ("lock.fill", .coral, "Sem permissão", "Permita que o notchd controle o Spotify em Automação.",
-                        ("Abrir Ajustes", spotify.openAutomationSettings))
+                return ("lock.fill", .coral, tr("Sem permissão"), tr("Permita que o notchd controle o Spotify em Automação."),
+                        (tr("Abrir Ajustes"), spotify.openAutomationSettings))
             case .closed:
-                return ("moon.fill", .white.opacity(0.6), "Spotify fechado", "Abra o Spotify e a música aparece na ilha.",
-                        ("Abrir Spotify", spotify.openApp))
+                return ("moon.fill", .white.opacity(0.6), tr("Spotify fechado"), tr("Abra o Spotify e a música aparece na ilha."),
+                        (tr("Abrir Spotify"), spotify.openApp))
             case .idle:
-                return ("pause.circle.fill", .white.opacity(0.6), "Nada tocando", "Dê o play no Spotify.", ("Abrir Spotify", spotify.openApp))
+                return ("pause.circle.fill", .white.opacity(0.6), tr("Nada tocando"), tr("Dê o play no Spotify."), (tr("Abrir Spotify"), spotify.openApp))
             case .loaded:
                 let track = spotify.track
-                return ("checkmark.circle.fill", .spotifyGreen, track?.name ?? "Tocando", track.map { "\($0.artist) · tudo certo" } ?? "Tudo certo", nil)
+                return ("checkmark.circle.fill", .spotifyGreen, track?.name ?? tr("Tocando"), track.map { tr("\($0.artist) · tudo certo") } ?? tr("Tudo certo"), nil)
             }
         }()
         return HStack(spacing: 10) {
@@ -2142,18 +2145,18 @@ private struct ClockSettings: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             SettingsGroup {
-                info("clock.fill", "Hora em tempo real", "Horas e minutos, no formato de 24 h")
+                info("clock.fill", tr("Hora em tempo real"), tr("Horas e minutos, no formato de 24 h"))
                 RowDivider(inset: 50)
                 HStack(spacing: 0) {
-                    info("chart.bar.fill", "Quanto do dia já passou", "Conta do primeiro bloco da agenda até a meia-noite")
-                    PillButton(title: "Agenda", symbol: "arrow.right", tint: .aqua, action: openAgenda)
+                    info("chart.bar.fill", tr("Quanto do dia já passou"), tr("Conta do primeiro bloco da agenda até a meia-noite"))
+                    PillButton(title: tr("Agenda"), symbol: "arrow.right", tint: .aqua, action: openAgenda)
                         .padding(.trailing, 12)
                 }
                 RowDivider(inset: 50)
-                info("text.alignleft", "Bloco de agora", "O título do bloco em andamento, ou Livre entre os blocos")
+                info("text.alignleft", tr("Bloco de agora"), tr("O título do bloco em andamento, ou Livre entre os blocos"))
             }
             HStack(spacing: 8) {
-                PillButton(title: "Abrir Relógio", symbol: "arrow.up.forward", tint: .aqua) { AppLink.open(AppLink.clockApp) }
+                PillButton(title: tr("Abrir Relógio"), symbol: "arrow.up.forward", tint: .aqua) { AppLink.open(AppLink.clockApp) }
                 Spacer()
             }
         }
@@ -2167,6 +2170,7 @@ private struct GeneralSettings: View {
     @ObservedObject var store: RoutineStore
     let open: (EditorFocus?) -> Void
     @AppStorage(NotchGeometry.sideLabelsKey) private var sideLabels = false
+    @AppStorage(L10n.overrideKey) private var language = ""
     @AppStorage(AppDelegate.claudeAlertsKey) private var claudeAlerts = true
     @AppStorage(Buddy.modeKey) private var buddyMode = "always"
     @State private var openAtLogin = SMAppService.mainApp.status == .enabled
@@ -2174,24 +2178,42 @@ private struct GeneralSettings: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
             VStack(alignment: .leading, spacing: 7) {
-                GroupHeader(title: "Ilha fechada", symbol: "capsule.fill", tint: .aqua)
+                GroupHeader(title: tr("Ilha fechada"), symbol: "capsule.fill", tint: .aqua)
                 HStack(spacing: 10) {
-                    ClosedIslandCard(title: "Só o notch", selected: !sideLabels, store: store, labels: false) { sideLabels = false }
-                    ClosedIslandCard(title: "Resumo ao lado", selected: sideLabels, store: store, labels: true) { sideLabels = true }
+                    ClosedIslandCard(title: tr("Só o notch"), selected: !sideLabels, store: store, labels: false) { sideLabels = false }
+                    ClosedIslandCard(title: tr("Resumo ao lado"), selected: sideLabels, store: store, labels: true) { sideLabels = true }
                 }
-                Hint(text: "O resumo mostra os hábitos do dia à esquerda e a contagem do Rumo a… à direita. Pomodoro rodando e música nova aparecem nos dois modos.")
+                Hint(text: tr("O resumo mostra os hábitos do dia à esquerda e a contagem do Rumo a… à direita. Pomodoro rodando e música nova aparecem nos dois modos."))
                     .padding(.horizontal, 4)
             }
             VStack(alignment: .leading, spacing: 7) {
-                GroupHeader(title: "App", symbol: "macwindow", tint: .white.opacity(0.6))
+                GroupHeader(title: tr("App"), symbol: "macwindow", tint: .white.opacity(0.6))
                 SettingsGroup {
-                    SettingsRow(label: "Abrir ao iniciar o Mac") {
+                    SettingsRow(label: tr("Abrir ao iniciar o Mac")) {
                         Toggle("", isOn: Binding(get: { openAtLogin }, set: setOpenAtLogin))
                             .labelsHidden().toggleStyle(.switch).controlSize(.small)
                     }
                     RowDivider()
-                    SettingsRow(label: "Arquivo de dados") {
-                        Button("Mostrar no Finder") { NSWorkspace.shared.activateFileViewerSelecting([RoutineStore.fileURL]) }
+                    SettingsRow(label: tr("Idioma")) {
+                        // Trocou e ainda não reabriu: oferece reabrir já.
+                        if L10n.resolve() != L10n.language {
+                            Button(tr("Reabrir agora")) { AppDelegate.relaunch() }
+                                .buttonStyle(.plain)
+                                .font(.system(size: 12, weight: .semibold, design: .rounded))
+                                .foregroundStyle(Color.aqua)
+                        }
+                        Picker("", selection: $language) {
+                            Text(tr("Automático")).tag("")
+                            // Cada idioma no próprio idioma, para ser achado por quem não lê o atual.
+                            Text(verbatim: "Português").tag("pt-BR")
+                            Text(verbatim: "English").tag("en")
+                        }
+                        .labelsHidden()
+                        .fixedSize()
+                    }
+                    RowDivider()
+                    SettingsRow(label: tr("Arquivo de dados")) {
+                        Button(tr("Mostrar no Finder")) { NSWorkspace.shared.activateFileViewerSelecting([RoutineStore.fileURL]) }
                             .buttonStyle(.plain)
                             .font(.system(size: 12, weight: .semibold, design: .rounded))
                             .foregroundStyle(Color.aqua)
@@ -2199,16 +2221,16 @@ private struct GeneralSettings: View {
                 }
             }
             VStack(alignment: .leading, spacing: 7) {
-                GroupHeader(title: "Nos ajustes de cada widget", symbol: "square.grid.2x2.fill", tint: .white.opacity(0.6))
+                GroupHeader(title: tr("Nos ajustes de cada widget"), symbol: "square.grid.2x2.fill", tint: .white.opacity(0.6))
                 SettingsGroup {
-                    shortcut(.today, "Evento e período", datesSummary)
+                    shortcut(.today, tr("Evento e período"), datesSummary)
                     RowDivider(inset: 50)
-                    shortcut(.agenda, "Agenda e Calendário", agendaSummary)
+                    shortcut(.agenda, tr("Agenda e Calendário"), agendaSummary)
                     RowDivider(inset: 50)
-                    shortcut(.habits, "Hábitos", "\(store.data.weekdayHabits.count) nos dias úteis · \(store.data.weekendHabits.count) no fim de semana")
+                    shortcut(.habits, tr("Hábitos"), tr("\(store.data.weekdayHabits.count) nos dias úteis · \(store.data.weekendHabits.count) no fim de semana"))
                     RowDivider(inset: 50)
-                    shortcut(.claude, "Avisos do Claude", !claudeAlerts ? "Desligados"
-                             : buddyMode == "always" ? "Ligados · bichinho sempre à mostra" : "Ligados · bichinho só nos avisos")
+                    shortcut(.claude, tr("Avisos do Claude"), !claudeAlerts ? tr("Desligados")
+                             : buddyMode == "always" ? tr("Ligados · bichinho sempre à mostra") : tr("Ligados · bichinho só nos avisos"))
                 }
             }
         }
@@ -2216,15 +2238,15 @@ private struct GeneralSettings: View {
 
     private var datesSummary: String {
         let days = store.daysToExam
-        let event = store.data.examLabel.isEmpty ? "Evento" : store.data.examLabel
-        let first = days > 0 ? "\(event) em \(plural(days, "dia", "dias"))" : days == 0 ? "\(event) é hoje" : "\(event) já passou"
+        let event = store.data.examLabel.isEmpty ? tr("Evento") : store.data.examLabel
+        let first = days > 0 ? tr("\(event) em \(plural(days, "dia", "dias"))") : days == 0 ? tr("\(event) é hoje") : tr("\(event) já passou")
         return "\(first) · \(store.data.periodName)"
     }
 
     private var agendaSummary: String {
         let blocks = store.data.weekdaySchedule.count + store.data.weekendSchedule.count
-        let calendar = store.calendar.access == .granted && store.calendar.enabled ? "Calendário ligado" : "Calendário desligado"
-        return "\(plural(blocks, "bloco", "blocos")) na rotina · \(calendar)"
+        let calendar = store.calendar.access == .granted && store.calendar.enabled ? tr("Calendário ligado") : tr("Calendário desligado")
+        return tr("\(plural(blocks, "bloco", "blocos")) na rotina · \(calendar)")
     }
 
     private func shortcut(_ kind: WidgetKind, _ title: String, _ detail: String) -> some View {
@@ -2339,15 +2361,15 @@ private struct DateRuler: View {
 
     private static let month: DateFormatter = {
         let f = DateFormatter()
-        f.locale = Locale(identifier: "pt_BR")
+        f.locale = L10n.locale
         f.dateFormat = "MMM"
         return f
     }()
 
     private static let short: DateFormatter = {
         let f = DateFormatter()
-        f.locale = Locale(identifier: "pt_BR")
-        f.dateFormat = "d MMM"
+        f.locale = L10n.locale
+        f.setLocalizedDateFormatFromTemplate("dMMM")
         return f
     }()
 
@@ -2377,7 +2399,7 @@ private struct DateRuler: View {
                 handle(.end, at: x(end), value: end, span: span, width: width)
                 // Hoje
                 Rectangle().fill(Color.aqua).frame(width: 1.5, height: 62).offset(x: x(0) - 0.75, y: 34)
-                Text("hoje")
+                Text(tr("hoje"))
                     .font(.system(size: 10.5, weight: .semibold, design: .rounded))
                     .foregroundStyle(Color.aqua)
                     .fixedSize()
@@ -2386,7 +2408,7 @@ private struct DateRuler: View {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(spacing: 4) {
                         Image(systemName: "flag.fill").font(.system(size: 10, weight: .bold))
-                        Text(data.examLabel.isEmpty ? "Evento" : data.examLabel)
+                        Text(data.examLabel.isEmpty ? tr("Evento") : data.examLabel)
                             .font(.system(size: 11.5, weight: .semibold, design: .rounded))
                         if dragging == .exam {
                             Text(Self.short.string(from: date(exam)))
@@ -2402,7 +2424,7 @@ private struct DateRuler: View {
                 .contentShape(Rectangle())
                 .offset(x: x(exam) - 3.75, y: 8)
                 .gesture(drag(.exam, value: exam, span: span, width: width))
-                .help("Arraste para mudar a data do evento")
+                .help(tr("Arraste para mudar a data do evento"))
             }
         }
         .frame(height: 132)
@@ -2433,7 +2455,7 @@ private struct DateRuler: View {
             .contentShape(Rectangle())
             .offset(x: x - 11, y: 56)
             .gesture(drag(kind, value: value, span: span, width: width))
-            .help(kind == .start ? "Início do período" : "Fim do período")
+            .help(kind == .start ? tr("Início do período") : tr("Fim do período"))
     }
 
     private func drag(_ kind: Handle, value: Int, span: CGFloat, width: CGFloat) -> some Gesture {
@@ -2506,28 +2528,28 @@ private struct DatesEditor: View {
                 DateRuler(data: $data)
             }
             if parts.contains(.exam) {
-                group("Evento", symbol: "flag.fill", tint: .coral, footer: examSummary) {
-                    SettingsRow(label: "Nome") {
-                        InlineField(placeholder: "Prova, viagem, show…", text: $data.examLabel, alignment: .trailing)
+                group(tr("Evento"), symbol: "flag.fill", tint: .coral, footer: examSummary) {
+                    SettingsRow(label: tr("Nome")) {
+                        InlineField(placeholder: tr("Prova, viagem, show…"), text: $data.examLabel, alignment: .trailing)
                             .frame(width: 180)
                     }
                     RowDivider()
-                    SettingsRow(label: "Data") { DateField(key: $data.examDate) }
+                    SettingsRow(label: tr("Data")) { DateField(key: $data.examDate) }
                 }
             }
             if parts.contains(.vacation) {
-                group("Período", symbol: "sun.max.fill", tint: .sol, footer: vacationSummary) {
-                    SettingsRow(label: "Nome") {
-                        InlineField(placeholder: "Férias", text: Binding(
+                group(tr("Período"), symbol: "sun.max.fill", tint: .sol, footer: vacationSummary) {
+                    SettingsRow(label: tr("Nome")) {
+                        InlineField(placeholder: tr("Férias"), text: Binding(
                             get: { data.periodLabel ?? "" },
                             set: { data.periodLabel = $0.isEmpty ? nil : $0 }
                         ), alignment: .trailing)
                         .frame(width: 180)
                     }
                     RowDivider()
-                    SettingsRow(label: "Início") { DateField(key: $data.vacationStart) }
+                    SettingsRow(label: tr("Início")) { DateField(key: $data.vacationStart) }
                     RowDivider()
-                    SettingsRow(label: "Fim") { DateField(key: $data.vacationEnd) }
+                    SettingsRow(label: tr("Fim")) { DateField(key: $data.vacationEnd) }
                 }
             }
         }
@@ -2547,22 +2569,22 @@ private struct DatesEditor: View {
     private var vacationSummary: String? {
         guard let start = Day.date(data.vacationStart), let end = Day.date(data.vacationEnd) else { return nil }
         let total = Day.days(from: start, to: end) + 1
-        guard total > 0 else { return "O fim está antes do início." }
+        guard total > 0 else { return tr("O fim está antes do início.") }
         let today = Date()
         let toStart = Day.days(from: today, to: start)
         let status: String
-        if toStart > 0 { status = toStart == 1 ? "começa amanhã" : "começa em \(toStart) dias" }
-        else if Day.days(from: today, to: end) >= 0 { status = "hoje é o dia \(1 - toStart) de \(total)" }
-        else { status = "já acabou" }
+        if toStart > 0 { status = toStart == 1 ? tr("começa amanhã") : tr("começa em \(toStart) dias") }
+        else if Day.days(from: today, to: end) >= 0 { status = tr("hoje é o dia \(1 - toStart) de \(total)") }
+        else { status = tr("já acabou") }
         return "\(data.periodName): \(plural(total, "dia", "dias")) · \(status)"
     }
 
     private var examSummary: String? {
         guard let exam = Day.date(data.examDate) else { return nil }
         let days = Day.days(from: Date(), to: exam)
-        let name = data.examLabel.isEmpty ? "O evento" : data.examLabel
-        if days > 0 { return "\(name) em \(Day.dayMonth(exam)) · faltam \(plural(days, "dia", "dias"))" }
-        if days == 0 { return "\(name) é hoje. Boa sorte!" }
-        return "\(name) foi há \(plural(-days, "dia", "dias")). Desde então, os hábitos usam o nome de depois do evento."
+        let name = data.examLabel.isEmpty ? tr("O evento") : data.examLabel
+        if days > 0 { return tr("\(name) em \(Day.dayMonth(exam)) · faltam \(plural(days, "dia", "dias"))") }
+        if days == 0 { return tr("\(name) é hoje. Boa sorte!") }
+        return tr("\(name) foi há \(plural(-days, "dia", "dias")). Desde então, os hábitos usam o nome de depois do evento.")
     }
 }

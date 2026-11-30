@@ -101,7 +101,7 @@ final class CalendarSource: ObservableObject {
                 let minutes = (c.hour ?? 0) * 60 + (c.minute ?? 0)
                 var block = ScheduleBlock(
                     time: String(format: "%02d:%02d", minutes / 60, minutes % 60),
-                    title: (event.title ?? "").isEmpty ? "Evento" : event.title,
+                    title: (event.title ?? "").isEmpty ? tr("Evento") : event.title,
                     key: "ev:\(event.calendarItemIdentifier)@\(Int(event.startDate.timeIntervalSince1970))",
                     duration: max(5, Int(to.timeIntervalSince(from) / 60))
                 )

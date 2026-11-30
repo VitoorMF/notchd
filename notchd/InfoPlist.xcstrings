@@ -1,0 +1,27 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "NSAppleEventsUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "To show the Spotify track on the island and control play, pause and skip." } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Para mostrar a música do Spotify na ilha e controlar tocar, pausar e pular." } }
+      }
+    },
+    "NSCalendarsFullAccessUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "To show today's events (Google, iCloud, Outlook…) in the island's schedule. notchd only reads; it never changes anything." } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Para mostrar os eventos de hoje (Google, iCloud, Outlook…) na agenda da ilha. O notchd só lê, não muda nada." } }
+      }
+    },
+    "NSCalendarsUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "To show today's events in the island's schedule." } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Para mostrar os eventos de hoje na agenda da ilha." } }
+      }
+    }
+  },
+  "version" : "1.0"
+}

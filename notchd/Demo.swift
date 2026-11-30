@@ -43,10 +43,10 @@ enum Demo {
 
     /// Faixas inventadas, com capas em degradê.
     private static let tracks = [
-        SpotifyMonitor.Track(id: "demo-1", name: "Luzes da Cidade", artist: "Banda Aurora",
-                             album: "Noite Clara", duration: 214, artworkURL: nil),
-        SpotifyMonitor.Track(id: "demo-2", name: "Madrugada em Claro", artist: "Os Satélites",
-                             album: "Órbita", duration: 187, artworkURL: nil),
+        SpotifyMonitor.Track(id: "demo-1", name: tr("Luzes da Cidade"), artist: tr("Banda Aurora"),
+                             album: tr("Noite Clara"), duration: 214, artworkURL: nil),
+        SpotifyMonitor.Track(id: "demo-2", name: tr("Madrugada em Claro"), artist: tr("Os Satélites"),
+                             album: tr("Órbita"), duration: 187, artworkURL: nil),
     ]
 
     private static func cover(_ index: Int) -> NSImage {
@@ -61,23 +61,23 @@ enum Demo {
     private static func data(for now: Date) -> AppData {
         var data = AppData.default
         let habits = [
-            Habit(id: "treino", name: "Treino", nameAfterExam: nil, icon: "figure.run"),
-            Habit(id: "leitura", name: "Ler 20 páginas", nameAfterExam: nil, icon: "book.fill"),
-            Habit(id: "agua", name: "Beber água", nameAfterExam: nil, icon: "drop.fill"),
-            Habit(id: "ingles", name: "Estudar inglês", nameAfterExam: nil, icon: "bubble.left.fill"),
-            Habit(id: "dormir", name: "Dormir cedo", nameAfterExam: nil, icon: "moon.zzz.fill"),
+            Habit(id: "treino", name: tr("Treino"), nameAfterExam: nil, icon: "figure.run"),
+            Habit(id: "leitura", name: tr("Ler 20 páginas"), nameAfterExam: nil, icon: "book.fill"),
+            Habit(id: "agua", name: tr("Beber água"), nameAfterExam: nil, icon: "drop.fill"),
+            Habit(id: "ingles", name: tr("Estudar inglês"), nameAfterExam: nil, icon: "bubble.left.fill"),
+            Habit(id: "dormir", name: tr("Dormir cedo"), nameAfterExam: nil, icon: "moon.zzz.fill"),
         ]
         // A mesma rotina todo dia, cobrindo o dia inteiro: sempre há um bloco "agora" para mostrar.
         let schedule: [ScheduleBlock] = [
-            .init(time: "07:00", title: "Acordar", duration: 60),
-            .init(time: "08:00", title: "Treino", duration: 60),
-            .init(time: "09:00", title: "Foco no projeto", duration: 180),
-            .init(time: "12:00", title: "Almoço", duration: 90),
-            .init(time: "13:30", title: "Reuniões", duration: 90),
-            .init(time: "15:00", title: "Código", duration: 180),
-            .init(time: "18:00", title: "Leitura", duration: 60),
-            .init(time: "19:00", title: "Jantar", duration: 60),
-            .init(time: "20:00", title: "Descanso", duration: 180),
+            .init(time: "07:00", title: tr("Acordar"), duration: 60),
+            .init(time: "08:00", title: tr("Treino"), duration: 60),
+            .init(time: "09:00", title: tr("Foco no projeto"), duration: 180),
+            .init(time: "12:00", title: tr("Almoço"), duration: 90),
+            .init(time: "13:30", title: tr("Reuniões"), duration: 90),
+            .init(time: "15:00", title: tr("Código"), duration: 180),
+            .init(time: "18:00", title: tr("Leitura"), duration: 60),
+            .init(time: "19:00", title: tr("Jantar"), duration: 60),
+            .init(time: "20:00", title: tr("Descanso"), duration: 180),
         ]
         let inDays = { (n: Int) in Day.key(Day.calendar.date(byAdding: .day, value: n, to: now) ?? now) }
         data.weekdayHabits = habits
@@ -86,9 +86,9 @@ enum Demo {
         data.weekendSchedule = schedule
         // Três de cinco feitos: marcar os dois que faltam solta o confete.
         data.completions = [Day.key(now): habits.prefix(3).map(\.id)]
-        data.examLabel = "Viagem"
+        data.examLabel = tr("Viagem")
         data.examDate = inDays(12)
-        data.periodLabel = "Férias"
+        data.periodLabel = tr("Férias")
         data.vacationStart = inDays(-9)
         data.vacationEnd = inDays(20)
         data.widgets = [WidgetConfig(.habits), WidgetConfig(.agenda), WidgetConfig(.pomodoro), WidgetConfig(.spotify)]
@@ -346,7 +346,7 @@ private struct DemoBackdrop: View {
                     .position(x: w * 0.55, y: h * 1.02)
 
                 if hint {
-                    Text("Demonstração · Espaço roda o passeio · 1 a 5 mudam o bichinho · Esc sai")
+                    Text(tr("Demonstração · Espaço roda o passeio · 1 a 5 mudam o bichinho · Esc sai"))
                         .font(.system(size: 13, weight: .semibold, design: .rounded))
                         .foregroundStyle(.white.opacity(0.8))
                         .padding(.horizontal, 16)

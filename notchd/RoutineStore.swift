@@ -134,8 +134,8 @@ final class RoutineStore: ObservableObject {
         // Mudança de bloco da agenda (só dentro do mesmo dia; virar o dia não é aviso).
         let blockID = currentBlock?.id
         if key == lastDayKey, blockID != lastBlockID, let block = currentBlock {
-            let next = nextBlock.map { "Depois: \($0.time) \($0.title)" } ?? "Último bloco do dia"
-            onAlert?(IslandAlert(icon: "clock.fill", title: "Agora: \(block.title)", subtitle: "\(block.time) · \(next)", tint: .aqua))
+            let next = nextBlock.map { tr("Depois: \($0.time) \($0.title)") } ?? tr("Último bloco do dia")
+            onAlert?(IslandAlert(icon: "clock.fill", title: tr("Agora: \(block.title)"), subtitle: "\(block.time) · \(next)", tint: .aqua))
         }
         lastBlockID = blockID
         lastDayKey = key
@@ -147,15 +147,15 @@ final class RoutineStore: ObservableObject {
             let every = config.remindMinutes ?? 60
             if every > 0, now.timeIntervalSince(lastWaterNudge) >= Double(every * 60) {
                 lastWaterNudge = now
-                onAlert?(IslandAlert(icon: "drop.fill", title: "Hora de beber água",
-                                     subtitle: "\(waterToday) de \(waterGoal) copos hoje · clique no widget para marcar", tint: .aqua))
+                onAlert?(IslandAlert(icon: "drop.fill", title: tr("Hora de beber água"),
+                                     subtitle: tr("\(waterToday) de \(waterGoal) copos hoje · clique no widget para marcar"), tint: .aqua))
             }
         }
 
         // 20h: ainda falta hábito.
         if comps.hour == 20, !pendingHabits.isEmpty, markNotified("20h", day: key) {
             let pending = pendingHabits
-            let title = pending.count == 1 ? "Falta 1 hábito hoje" : "Faltam \(pending.count) hábitos hoje"
+            let title = pending.count == 1 ? tr("Falta 1 hábito hoje") : tr("Faltam \(pending.count) hábitos hoje")
             onAlert?(IslandAlert(icon: "exclamationmark.circle.fill", title: title,
                                  subtitle: pending.map(\.name).joined(separator: " · "), tint: .coral))
         }
@@ -163,8 +163,8 @@ final class RoutineStore: ObservableObject {
         // Domingo 18h: revisão da semana.
         if comps.weekday == 1, comps.hour == 18, markNotified("revisao", day: key) {
             let (done, total) = weekTotals
-            onAlert?(IslandAlert(icon: "calendar", title: "Revisão da semana",
-                                 subtitle: "\(done) de \(total) hábitos feitos nos últimos 7 dias", tint: .sol))
+            onAlert?(IslandAlert(icon: "calendar", title: tr("Revisão da semana"),
+                                 subtitle: tr("\(done) de \(total) hábitos feitos nos últimos 7 dias"), tint: .sol))
         }
     }
 
@@ -201,8 +201,8 @@ final class RoutineStore: ObservableObject {
         save()
         if delta > 0 { lastWaterNudge = now }
         if before < waterGoal, count >= waterGoal {
-            onAlert?(IslandAlert(icon: "drop.fill", title: "Meta de água batida!",
-                                 subtitle: "\(count) copos · \(Self.liters(count * glassML)) hoje", tint: .aqua))
+            onAlert?(IslandAlert(icon: "drop.fill", title: tr("Meta de água batida!"),
+                                 subtitle: tr("\(count) copos · \(Self.liters(count * glassML)) hoje"), tint: .aqua))
         }
     }
 
@@ -212,7 +212,7 @@ final class RoutineStore: ObservableObject {
         let l = Double(ml) / 1000
         let text = l == l.rounded() ? String(format: "%.0f", l) : String(format: "%.2f", l)
             .replacingOccurrences(of: "0$", with: "", options: .regularExpression)
-        return text.replacingOccurrences(of: ".", with: ",") + " L"
+        return text.replacingOccurrences(of: ".", with: L10n.locale.decimalSeparator ?? ".") + " L"
     }
 
     // MARK: Hoje
@@ -254,8 +254,8 @@ final class RoutineStore: ObservableObject {
         data.completions[key] = todayHabits.map(\.id).filter(done.contains)
         save()
         if !wasComplete, isDayComplete {
-            onAlert?(IslandAlert(icon: "sparkles", title: "Dia completo!",
-                                 subtitle: "Todos os \(todayHabits.count) hábitos feitos. Mandou bem.", tint: .sol,
+            onAlert?(IslandAlert(icon: "sparkles", title: tr("Dia completo!"),
+                                 subtitle: tr("Todos os \(todayHabits.count) hábitos feitos. Mandou bem."), tint: .sol,
                                  mascot: .confetti))
         }
     }
@@ -321,8 +321,8 @@ final class RoutineStore: ObservableObject {
     /// O que mostrar em "Agora" quando não há bloco em andamento.
     var currentTitle: String {
         if let currentBlock { return currentBlock.title }
-        if todaySchedule.isEmpty { return "Livre" }
-        return todaySchedule.first.map { $0.minutes <= minutesNow } == true ? "Livre" : "Antes do 1º bloco"
+        if todaySchedule.isEmpty { return tr("Livre") }
+        return todaySchedule.first.map { $0.minutes <= minutesNow } == true ? tr("Livre") : tr("Antes do 1º bloco")
     }
 
     /// Quanto do bloco atual já passou (0...1); `nil` no último bloco sem duração, que não tem fim marcado.
@@ -338,9 +338,9 @@ final class RoutineStore: ObservableObject {
     var timeToNextBlock: String? {
         guard let next = nextBlock else { return nil }
         let diff = next.minutes - minutesNow
-        if diff < 60 { return "em \(diff) min" }
+        if diff < 60 { return tr("em \(diff) min") }
         let h = diff / 60, m = diff % 60
-        return m == 0 ? "em \(h)h" : "em \(h)h\(String(format: "%02d", m))"
+        return m == 0 ? tr("em \(h)h") : tr("em \(h)h\(String(format: "%02d", m))")
     }
 
     // MARK: Textos
@@ -348,9 +348,9 @@ final class RoutineStore: ObservableObject {
     /// Rótulo da direita com a ilha fechada: "Prova 30d" e, depois da prova, os dias de férias restantes.
     var countdownLabel: (prefix: String, value: String) {
         if daysToExam > 0 { return (data.examLabel, "\(daysToExam)d") }
-        if daysToExam == 0 { return (data.examLabel, "hoje") }
+        if daysToExam == 0 { return (data.examLabel, tr("hoje")) }
         let left = Day.days(from: now, to: vacationEnd)
-        return left >= 0 ? (data.periodName, "\(left)d") : (data.periodName, "fim")
+        return left >= 0 ? (data.periodName, "\(left)d") : (data.periodName, tr("fim"))
     }
 
     /// Quanto das férias já passou (0 antes de começar, 1 depois de acabar).
@@ -363,12 +363,12 @@ final class RoutineStore: ObservableObject {
     var vacationStatus: String {
         let toStart = Day.days(from: now, to: vacationStart)
         let name = data.periodName
-        if toStart > 1 { return "\(name) em \(toStart) dias" }
-        if toStart == 1 { return "\(name) começa amanhã" }
+        if toStart > 1 { return tr("\(name) em \(toStart) dias") }
+        if toStart == 1 { return tr("\(name) começa amanhã") }
         let total = Day.days(from: vacationStart, to: vacationEnd) + 1
         let day = Day.days(from: vacationStart, to: now) + 1
-        if day <= total { return "\(name) · dia \(day) de \(total)" }
-        return "\(name) · acabou"
+        if day <= total { return tr("\(name) · dia \(day) de \(total)") }
+        return tr("\(name) · acabou")
     }
 }
 

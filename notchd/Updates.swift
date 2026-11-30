@@ -124,8 +124,8 @@ final class UpdateChecker: ObservableObject {
         // O aviso na ilha sai uma vez por versão; o item no menu fica até atualizar.
         if defaults.string(forKey: Self.notifiedKey) != version {
             defaults.set(version, forKey: Self.notifiedKey)
-            onAlert?(IslandAlert(icon: "arrow.down.circle.fill", title: "notchd \(version) disponível",
-                                 subtitle: "Abra o menu do notchd para baixar", tint: .aqua))
+            onAlert?(IslandAlert(icon: "arrow.down.circle.fill", title: tr("notchd \(version) disponível"),
+                                 subtitle: tr("Abra o menu do notchd para baixar"), tint: .aqua))
         }
     }
 

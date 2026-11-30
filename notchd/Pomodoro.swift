@@ -10,9 +10,9 @@ final class PomodoroTimer: ObservableObject {
 
         var label: String {
             switch self {
-            case .focus: return "Foco"
-            case .shortBreak: return "Pausa"
-            case .longBreak: return "Pausa longa"
+            case .focus: return tr("Foco")
+            case .shortBreak: return tr("Pausa")
+            case .longBreak: return tr("Pausa longa")
             }
         }
 
@@ -65,7 +65,7 @@ final class PomodoroTimer: ObservableObject {
 
     var statusText: String {
         if isRunning { return phase.label }
-        return remaining < total ? "\(phase.label) · pausado" : "\(phase.label) · pronto"
+        return remaining < total ? tr("\(phase.label) · pausado") : tr("\(phase.label) · pronto")
     }
 
     private func seconds(for phase: Phase) -> Int {
@@ -162,12 +162,12 @@ final class PomodoroTimer: ObservableObject {
         NSSound(named: "Glass")?.play()
         if finished == .focus {
             let minutes = phase == .longBreak ? settings.longBreak : settings.shortBreak
-            onAlert?(IslandAlert(icon: "cup.and.saucer.fill", title: "Foco concluído",
-                                 subtitle: "\(phase.label) de \(minutes) min começou · \(completedRounds) de \(Self.rounds) focos",
+            onAlert?(IslandAlert(icon: "cup.and.saucer.fill", title: tr("Foco concluído"),
+                                 subtitle: tr("\(phase.label) de \(minutes) min começou · \(completedRounds) de \(Self.rounds) focos"),
                                  tint: phase.tint))
         } else {
-            onAlert?(IslandAlert(icon: "flame.fill", title: "Pausa acabou",
-                                 subtitle: "Abra a ilha e aperte o play para o próximo foco", tint: .coral))
+            onAlert?(IslandAlert(icon: "flame.fill", title: tr("Pausa acabou"),
+                                 subtitle: tr("Abra a ilha e aperte o play para o próximo foco"), tint: .coral))
         }
     }
 }
@@ -181,7 +181,7 @@ struct PomodoroWidget: View {
         let tint = timer.phase.tint
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                WidgetTitle(text: "POMODORO")
+                WidgetTitle(text: tr("POMODORO"))
                 Spacer()
                 // Um ponto por foco do ciclo.
                 HStack(spacing: 3) {
@@ -213,13 +213,13 @@ struct PomodoroWidget: View {
 
             HStack(spacing: 6) {
                 TimerButton(symbol: timer.isRunning ? "pause.fill" : "play.fill", tint: tint, prominent: true,
-                            help: timer.isRunning ? "Pausar" : "Iniciar") {
+                            help: timer.isRunning ? tr("Pausar") : tr("Iniciar")) {
                     withAnimation(.spring(duration: 0.3, bounce: 0.3)) { timer.toggle() }
                 }
-                TimerButton(symbol: "forward.end.fill", tint: .white, prominent: false, help: "Pular fase") {
+                TimerButton(symbol: "forward.end.fill", tint: .white, prominent: false, help: tr("Pular fase")) {
                     withAnimation(.spring(duration: 0.3, bounce: 0.2)) { timer.skip() }
                 }
-                TimerButton(symbol: "arrow.counterclockwise", tint: .white, prominent: false, help: "Zerar") {
+                TimerButton(symbol: "arrow.counterclockwise", tint: .white, prominent: false, help: tr("Zerar")) {
                     withAnimation(.spring(duration: 0.3, bounce: 0.2)) { timer.reset() }
                 }
             }
@@ -272,7 +272,7 @@ struct PomodoroClosedContent: View {
                 Image(systemName: timer.isRunning ? timer.phase.icon : "pause.fill")
                     .font(.system(size: 9.5, weight: .bold))
                     .foregroundStyle(tint)
-                Text(timer.phase == .focus ? "Foco" : "Pausa")
+                Text(timer.phase == .focus ? tr("Foco") : tr("Pausa"))
                     .foregroundStyle(.white.opacity(0.75))
             }
             .frame(width: sideWidth)

@@ -6,7 +6,7 @@
 
 Transforma o notch do MacBook numa ilha com widgets. Passe o mouse no notch e ele se abre com o que você escolher: hábitos do dia, agenda, pomodoro, Spotify, o limite de uso do Claude e mais. Enquanto o Claude Code trabalha, um bichinho fica pendurado no notch e te cutuca quando ele termina.
 
-App nativo para macOS, feito em SwiftUI. É um projeto pessoal, de código aberto e grátis.
+App nativo para macOS, feito em SwiftUI. É um projeto pessoal, de código aberto e grátis. A interface vem em **português** e **inglês**, e segue o idioma do seu Mac. Para escolher você mesmo, abra os ajustes **Geral** do editor e use **Idioma**.
 
 ![O notchd em uso: a ilha abre, hábitos marcados, pomodoro, troca de música e o bichinho do Claude](docs/demo.gif)
 
@@ -138,8 +138,13 @@ O código está em `notchd/`:
 | `Mascots.swift` | O bichinho em pixel art e o confete |
 | `Updates.swift` | Aviso de versão nova, consultando as Releases do GitHub |
 | `Demo.swift` | Modo de demonstração (`--demo`), para gravar vídeos |
+| `L10n.swift`, `Localizable.xcstrings` | Idioma da interface e os textos em português e inglês |
 | `EditorView.swift`, `Scrub.swift` | Janela de edição e os campos que mudam rolando |
 | `RoutineStore.swift`, `Models.swift` | Dados, rotina do dia e avisos |
+
+### Traduções
+
+Os textos ficam em português no código e passam por `tr("…")`; o texto em português é a chave, e o [Localizable.xcstrings](notchd/Localizable.xcstrings) guarda a versão em inglês e em português de cada um. Ao criar um texto novo, ponha-o dentro de `tr()` e compile pelo Xcode: a chave nova aparece no catálogo, pronta para as duas traduções. O app escolhe português para Macs em português e inglês para o resto; para forçar um idioma, rode com `-appLanguage en` ou `-appLanguage pt-BR`.
 
 O ícone do app é desenhado por um script: `swift tools/make-icon.swift saida.png` gera a imagem de 1024 px, e os tamanhos menores em `notchd/Assets.xcassets` saem dela.
 

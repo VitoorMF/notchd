@@ -73,7 +73,7 @@ struct AppData: Codable {
 
     var periodName: String {
         let name = periodLabel?.trimmingCharacters(in: .whitespaces) ?? ""
-        return name.isEmpty ? "Férias" : name
+        return name.isEmpty ? tr("Férias") : name
     }
     var weekdayHabits: [Habit]
     var weekendHabits: [Habit]
@@ -93,33 +93,33 @@ struct AppData: Codable {
     /// Rotina de exemplo para a primeira abertura; tudo é editável no editor.
     /// As datas partem de hoje: férias de 60 dias e uma prova daqui a 30.
     static let `default`: AppData = {
-        let exercicio = Habit(id: "exercicio", name: "Exercício", nameAfterExam: nil, icon: "figure.run")
-        let estudo = Habit(id: "estudo", name: "Estudar para a prova", nameAfterExam: "Projeto pessoal", icon: "book.fill")
-        let leitura = Habit(id: "leitura", name: "Leitura", nameAfterExam: nil, icon: "text.book.closed.fill")
-        let agua = Habit(id: "agua", name: "Beber água", nameAfterExam: nil, icon: "drop.fill")
-        let dormir = Habit(id: "dormir", name: "Dormir no horário", nameAfterExam: nil, icon: "moon.zzz.fill")
+        let exercicio = Habit(id: "exercicio", name: tr("Exercício"), nameAfterExam: nil, icon: "figure.run")
+        let estudo = Habit(id: "estudo", name: tr("Estudar para a prova"), nameAfterExam: tr("Projeto pessoal"), icon: "book.fill")
+        let leitura = Habit(id: "leitura", name: tr("Leitura"), nameAfterExam: nil, icon: "text.book.closed.fill")
+        let agua = Habit(id: "agua", name: tr("Beber água"), nameAfterExam: nil, icon: "drop.fill")
+        let dormir = Habit(id: "dormir", name: tr("Dormir no horário"), nameAfterExam: nil, icon: "moon.zzz.fill")
         let today = Day.calendar.startOfDay(for: Date())
         let inDays = { (n: Int) in Day.key(Day.calendar.date(byAdding: .day, value: n, to: today) ?? today) }
         return AppData(
             vacationStart: inDays(0),
             vacationEnd: inDays(60),
             examDate: inDays(30),
-            examLabel: "Prova",
+            examLabel: tr("Prova"),
             weekdayHabits: [exercicio, estudo, leitura, agua, dormir],
             weekendHabits: [exercicio, leitura, dormir],
             weekdaySchedule: [
-                .init(time: "08:00", title: "Acordar"),
-                .init(time: "08:30", title: "Exercício"),
-                .init(time: "10:00", title: "Estudo"),
-                .init(time: "12:30", title: "Almoço"),
-                .init(time: "14:00", title: "Projeto"),
-                .init(time: "17:00", title: "Leitura"),
-                .init(time: "19:00", title: "Livre"),
+                .init(time: "08:00", title: tr("Acordar")),
+                .init(time: "08:30", title: tr("Exercício")),
+                .init(time: "10:00", title: tr("Estudo")),
+                .init(time: "12:30", title: tr("Almoço")),
+                .init(time: "14:00", title: tr("Projeto")),
+                .init(time: "17:00", title: tr("Leitura")),
+                .init(time: "19:00", title: tr("Livre")),
             ],
             weekendSchedule: [
-                .init(time: "09:00", title: "Exercício"),
-                .init(time: "11:00", title: "Revisão leve"),
-                .init(time: "13:00", title: "Livre"),
+                .init(time: "09:00", title: tr("Exercício")),
+                .init(time: "11:00", title: tr("Revisão leve")),
+                .init(time: "13:00", title: tr("Livre")),
             ],
             completions: [:],
             notified: [:]
@@ -136,33 +136,33 @@ enum WidgetKind: String, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .today: return "Rumo a…"
-        case .habits: return "Hábitos"
-        case .agenda: return "Agenda"
-        case .week: return "Semana"
-        case .clock: return "Relógio"
-        case .pomodoro: return "Pomodoro"
-        case .claude: return "Claude"
-        case .spotify: return "Tocando agora"
-        case .note: return "Nota"
-        case .countdown: return "Contagem"
-        case .water: return "Água"
+        case .today: return tr("Rumo a…")
+        case .habits: return tr("Hábitos")
+        case .agenda: return tr("Agenda")
+        case .week: return tr("Semana")
+        case .clock: return tr("Relógio")
+        case .pomodoro: return tr("Pomodoro")
+        case .claude: return tr("Claude")
+        case .spotify: return tr("Tocando agora")
+        case .note: return tr("Nota")
+        case .countdown: return tr("Contagem")
+        case .water: return tr("Água")
         }
     }
 
     var summary: String {
         switch self {
-        case .today: return "Dias até um evento e um período"
-        case .habits: return "Lista de hoje, para marcar"
-        case .agenda: return "Bloco de agora e o próximo"
-        case .week: return "Hábitos feitos nos últimos 7 dias"
-        case .clock: return "Hora e quanto do dia já passou"
-        case .pomodoro: return "Timer de foco e pausas"
-        case .claude: return "Limite de uso do plano: 5 h e semana"
-        case .spotify: return "Música do Spotify, com controles"
-        case .note: return "Um texto seu, com título e cor"
-        case .countdown: return "Dias até uma data que você escolhe"
-        case .water: return "Copos do dia, com lembrete para beber"
+        case .today: return tr("Dias até um evento e um período")
+        case .habits: return tr("Lista de hoje, para marcar")
+        case .agenda: return tr("Bloco de agora e o próximo")
+        case .week: return tr("Hábitos feitos nos últimos 7 dias")
+        case .clock: return tr("Hora e quanto do dia já passou")
+        case .pomodoro: return tr("Timer de foco e pausas")
+        case .claude: return tr("Limite de uso do plano: 5 h e semana")
+        case .spotify: return tr("Música do Spotify, com controles")
+        case .note: return tr("Um texto seu, com título e cor")
+        case .countdown: return tr("Dias até uma data que você escolhe")
+        case .water: return tr("Copos do dia, com lembrete para beber")
         }
     }
 }
@@ -278,7 +278,7 @@ extension Color {
 enum Day {
     static let calendar: Calendar = {
         var c = Calendar(identifier: .gregorian)
-        c.locale = Locale(identifier: "pt_BR")
+        c.locale = L10n.locale
         return c
     }()
 
@@ -290,12 +290,16 @@ enum Day {
         return f
     }()
 
-    private static let longFormatter: DateFormatter = {
+    /// Formato montado pelo sistema para o idioma: "30 de novembro" ou "November 30".
+    private static func formatter(_ template: String) -> DateFormatter {
         let f = DateFormatter()
-        f.locale = Locale(identifier: "pt_BR")
-        f.dateFormat = "EEEE, d 'de' MMMM"
+        f.locale = L10n.locale
+        f.setLocalizedDateFormatFromTemplate(template)
         return f
-    }()
+    }
+
+    private static let weekdayFormatter = formatter("EEEE")
+    private static let dayMonthFormatter = formatter("dMMMM")
 
     static func key(_ date: Date) -> String { keyFormatter.string(from: date) }
 
@@ -303,20 +307,15 @@ enum Day {
         keyFormatter.date(from: key).map { calendar.startOfDay(for: $0) }
     }
 
-    /// "Domingo, 29 de novembro"
-    static func long(_ date: Date) -> String {
-        let s = longFormatter.string(from: date)
+    /// "Domingo", "Segunda-feira" · "Sunday"
+    static func weekday(_ date: Date) -> String {
+        let s = weekdayFormatter.string(from: date)
         return s.prefix(1).uppercased() + s.dropFirst()
     }
 
-    /// "Domingo", "Segunda-feira"
-    static func weekday(_ date: Date) -> String {
-        long(date).components(separatedBy: ", ").first ?? ""
-    }
-
-    /// "29 de novembro"
+    /// "29 de novembro" · "November 29"
     static func dayMonth(_ date: Date) -> String {
-        long(date).components(separatedBy: ", ").last ?? ""
+        dayMonthFormatter.string(from: date)
     }
 
     /// Dias inteiros de `from` até `to` (negativo se `to` já passou).

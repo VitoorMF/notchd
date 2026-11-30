@@ -19,7 +19,7 @@ enum ClaudeHook {
 
     enum Failure: LocalizedError {
         case unreadable
-        var errorDescription: String? { "Não consegui ler ~/.claude/settings.json (o JSON parece inválido). Nada foi mudado." }
+        var errorDescription: String? { tr("Não consegui ler ~/.claude/settings.json (o JSON parece inválido). Nada foi mudado.") }
     }
 
     static var isInstalled: Bool {

@@ -103,7 +103,7 @@ struct ScrubSegment {
 struct ScrubField: View {
     let segments: [ScrubSegment]
     let separator: String
-    var help = "Role ou arraste para cima e para baixo · ⌥ para passo fino"
+    var help = tr("Role ou arraste para cima e para baixo · ⌥ para passo fino")
     /// Depuração (NOTCH_SCRUB_HOVER=1): já começa com a primeira parte acesa, para a imagem do editor.
     @State private var hovered: Int? = ProcessInfo.processInfo.environment["NOTCH_SCRUB_HOVER"] == nil ? nil : 0
 
@@ -205,7 +205,7 @@ struct DateScrub: View {
                              next: around(date, .month, 1, \.month).map { Self.months[$0 - 1] }) { d, _ in add(.month, d) },
                 ScrubSegment(text: String(c.year ?? 2026), minWidth: 34,
                              previous: String((c.year ?? 2026) - 1), next: String((c.year ?? 2026) + 1)) { d, _ in add(.year, d) },
-            ], separator: "", help: "Role ou arraste o dia, o mês ou o ano · clique no calendário para escolher")
+            ], separator: "", help: tr("Role ou arraste o dia, o mês ou o ano · clique no calendário para escolher"))
             Button { picking.toggle() } label: {
                 Image(systemName: "calendar")
                     .font(.system(size: 12, weight: .semibold))
@@ -215,12 +215,12 @@ struct DateScrub: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help("Escolher no calendário")
+            .help(tr("Escolher no calendário"))
             .popover(isPresented: $picking, arrowEdge: .bottom) {
                 DatePicker("", selection: Binding(get: { date }, set: { key = Day.key($0) }), displayedComponents: .date)
                     .datePickerStyle(.graphical)
                     .labelsHidden()
-                    .environment(\.locale, Locale(identifier: "pt_BR"))
+                    .environment(\.locale, L10n.locale)
                     .padding(10)
             }
         }

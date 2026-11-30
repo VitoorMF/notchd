@@ -163,7 +163,7 @@ final class ClaudeMonitor: ObservableObject, @unchecked Sendable {
     /// Roda na fila de fundo; a chamada de rede é esperada aqui mesmo.
     private func renew(_ credential: Credential) -> Result<String, TokenError> {
         guard let refresh = credential.refresh, !refresh.isEmpty else {
-            return .failure(TokenError(state: .expired("venceu e não há como renovar")))
+            return .failure(TokenError(state: .expired(tr("venceu e não há como renovar"))))
         }
         var body: [String: Any] = ["grant_type": "refresh_token", "client_id": Self.clientID, "refresh_token": refresh]
         if !credential.scopes.isEmpty { body["scope"] = credential.scopes.joined(separator: " ") }
@@ -186,13 +186,13 @@ final class ClaudeMonitor: ObservableObject, @unchecked Sendable {
         guard let http = reply.response as? HTTPURLResponse else {
             // Sem rede: o login antigo continua intacto; se ainda vale, usa.
             if credential.expires > Date() { return .success(credential.access) }
-            return .failure(TokenError(state: .failed("sem conexão para renovar o login")))
+            return .failure(TokenError(state: .failed(tr("sem conexão para renovar o login"))))
         }
         guard http.statusCode == 200, let data = reply.data,
               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let access = json["access_token"] as? String, !access.isEmpty else {
             NSLog("notchd: renovação do login recusada (HTTP \(http.statusCode))")
-            return .failure(TokenError(state: .expired("renovação recusada (\(http.statusCode)). Rode claude no Terminal e entre de novo")))
+            return .failure(TokenError(state: .expired(tr("renovação recusada (\(http.statusCode)). Rode claude no Terminal e entre de novo"))))
         }
 
         let expires = Date().addingTimeInterval((json["expires_in"] as? Double) ?? 3600)
@@ -284,23 +284,23 @@ final class ClaudeMonitor: ObservableObject, @unchecked Sendable {
 
     private static func parse(data: Data?, response: URLResponse?, error: Error?) -> Usage {
         guard let http = response as? HTTPURLResponse else {
-            return .failed(error == nil ? "sem resposta" : "sem conexão")
+            return .failed(error == nil ? tr("sem resposta") : tr("sem conexão"))
         }
         if http.statusCode == 401 || http.statusCode == 403 {
             // Só o tipo do erro que a Anthropic devolve, para saber o que ela não aceitou.
             let body = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
             let kind = (body?["error"] as? [String: Any])?["type"] as? String
-            return .expired("recusado (\(http.statusCode)\(kind.map { " " + $0 } ?? ""))")
+            return .expired(tr("recusado (\(http.statusCode)\(kind.map { " " + $0 } ?? ""))"))
         }
         guard http.statusCode == 200, let data,
               let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            return .failed("erro \(http.statusCode)")
+            return .failed(tr("erro \(http.statusCode)"))
         }
         let session = limit(root["five_hour"]), week = limit(root["seven_day"])
         if session == nil, week == nil {
             // Só os nomes dos campos, para diagnosticar se o formato mudar.
             NSLog("notchd: resposta de uso sem os campos esperados: \(root.keys.sorted())")
-            return .failed("formato novo")
+            return .failed(tr("formato novo"))
         }
         return .ready(session: session, week: week)
     }
@@ -329,37 +329,37 @@ final class ClaudeMonitor: ObservableObject, @unchecked Sendable {
             // Janela nova. Se a anterior tinha estourado, avisa que voltou.
             if alerted.level == 100, level < 100 {
                 onLimitEvent?(.renewed)
-                onAlert?(IslandAlert(icon: "checkmark.circle.fill", title: "Limite do Claude renovado",
-                                     subtitle: "A janela de 5 h recomeçou", tint: .aqua))
+                onAlert?(IslandAlert(icon: "checkmark.circle.fill", title: tr("Limite do Claude renovado"),
+                                     subtitle: tr("A janela de 5 h recomeçou"), tint: .aqua))
             }
             alerted = (session.resetsAt, 0)
         }
         guard level > alerted.level else { return }
         alerted.level = level
-        let reset = session.resetsAt.map { " · \(Self.resetText($0, now: Date()))" } ?? ""
+        let reset = session.resetsAt.map { tr(" · \(Self.resetText($0, now: Date()))") } ?? ""
         onLimitEvent?(level == 100 ? .reached : .warning)
         if level == 100 {
-            onAlert?(IslandAlert(icon: "exclamationmark.octagon.fill", title: "Limite do Claude atingido",
-                                 subtitle: "Janela de 5 h esgotada\(reset)", tint: .coral))
+            onAlert?(IslandAlert(icon: "exclamationmark.octagon.fill", title: tr("Limite do Claude atingido"),
+                                 subtitle: tr("Janela de 5 h esgotada\(reset)"), tint: .coral))
         } else {
-            onAlert?(IslandAlert(icon: "gauge.with.dots.needle.67percent", title: "Claude em \(Int(session.percent)) % do limite",
-                                 subtitle: "Janela de 5 h\(reset)", tint: .sol))
+            onAlert?(IslandAlert(icon: "gauge.with.dots.needle.67percent", title: tr("Claude em \(Int(session.percent)) % do limite"),
+                                 subtitle: tr("Janela de 5 h\(reset)"), tint: .sol))
         }
     }
 
     /// "renova em 2 h 10" · "renova em 12 min" · "renova qui. 09:00"
     static func resetText(_ date: Date, now: Date) -> String {
         let seconds = date.timeIntervalSince(now)
-        if seconds <= 60 { return "renova agora" }
+        if seconds <= 60 { return tr("renova agora") }
         let minutes = Int(seconds / 60)
-        if minutes < 60 { return "renova em \(minutes) min" }
+        if minutes < 60 { return tr("renova em \(minutes) min") }
         if minutes < 24 * 60 {
-            return "renova em \(minutes / 60) h" + (minutes % 60 > 0 ? String(format: " %02d", minutes % 60) : "")
+            return tr("renova em \(minutes / 60) h") + (minutes % 60 > 0 ? String(format: " %02d", minutes % 60) : "")
         }
         let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "pt_BR")
-        formatter.dateFormat = "EEE HH:mm"
-        return "renova \(formatter.string(from: date))"
+        formatter.locale = L10n.locale
+        formatter.setLocalizedDateFormatFromTemplate("EEEjmm")
+        return tr("renova \(formatter.string(from: date))")
     }
 
     // MARK: Fim de vez
@@ -730,38 +730,38 @@ struct ClaudeWidget: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            WidgetTitle(text: "CLAUDE · LIMITE")
+            WidgetTitle(text: tr("CLAUDE · LIMITE"))
 
             if !monitor.usageEnabled {
-                message("Limite desligado", detail: "Clique para ligar. O notchd lê o login do Claude Code no Keychain.")
+                message(tr("Limite desligado"), detail: tr("Clique para ligar. O notchd lê o login do Claude Code no Keychain."))
             } else { switch monitor.usage {
             case .ready(let session, let week):
                 Spacer(minLength: 0)
-                meter("Sessão · 5 h", session)
+                meter(tr("Sessão · 5 h"), session)
                 Spacer(minLength: 0)
-                meter("Semana", week)
+                meter(tr("Semana"), week)
                 Spacer(minLength: 0)
                 if monitor.renewalNotSaved {
-                    Text("Login renovado mas não gravado: o claude do Terminal vai pedir login.")
+                    Text(tr("Login renovado mas não gravado: o claude do Terminal vai pedir login."))
                         .font(.system(size: 9, weight: .medium))
                         .foregroundStyle(Color.sol)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             case .loading:
                 LimitSkeleton()
-                    .accessibilityLabel("Consultando o limite")
+                    .accessibilityLabel(tr("Consultando o limite"))
             case .noLogin:
-                message("Sem login do Claude Code", detail: "Entre no Claude Code neste Mac.")
+                message(tr("Sem login do Claude Code"), detail: tr("Entre no Claude Code neste Mac."))
             case .denied:
-                message("Sem acesso ao Keychain", detail: "Clique para tentar de novo e escolha Sempre Permitir.")
+                message(tr("Sem acesso ao Keychain"), detail: tr("Clique para tentar de novo e escolha Sempre Permitir."))
             case .expired(let reason):
-                message("Login não aceito", detail: "\(reason).")
+                message(tr("Login não aceito"), detail: "\(reason).")
             case .failed(let reason):
-                message("Não consegui consultar", detail: "\(reason). Clique para tentar de novo.")
+                message(tr("Não consegui consultar"), detail: tr("\(reason). Clique para tentar de novo."))
             } }
         }
         .widgetTile()
-        .opensOnClick(!monitor.usageEnabled ? "Ligar o limite de uso" : retries ? "Clique para tentar de novo" : "Abrir o Claude") {
+        .opensOnClick(!monitor.usageEnabled ? tr("Ligar o limite de uso") : retries ? tr("Clique para tentar de novo") : tr("Abrir o Claude")) {
             if !monitor.usageEnabled {
                 UserDefaults.standard.set(true, forKey: ClaudeMonitor.usageKey)
                 monitor.usageEnabled = true
@@ -795,7 +795,7 @@ struct ClaudeWidget: View {
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(.white.opacity(0.7))
                     Spacer()
-                    Text("\(Int(limit.percent.rounded())) %")
+                    Text(tr("\(Int(limit.percent.rounded())) %"))
                         .font(.system(size: 17, weight: .bold, design: .rounded))
                         .monospacedDigit()
                         .foregroundStyle(color)
@@ -803,13 +803,13 @@ struct ClaudeWidget: View {
                         .animation(.spring(duration: 0.4), value: limit.percent)
                 }
                 ThinBar(fraction: limit.percent / 100, tint: color, height: 5)
-                Text(limit.resetsAt.map { ClaudeMonitor.resetText($0, now: now) } ?? "sem uso nesta janela")
+                Text(limit.resetsAt.map { ClaudeMonitor.resetText($0, now: now) } ?? tr("sem uso nesta janela"))
                     .font(.system(size: 9.5, weight: .medium))
                     .foregroundStyle(.white.opacity(0.45))
                     .lineLimit(1)
             }
         } else {
-            Text("\(label): sem dados")
+            Text(tr("\(label): sem dados"))
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(.white.opacity(0.4))
         }

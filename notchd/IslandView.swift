@@ -419,7 +419,7 @@ struct ExpandedContent: View {
         let scale = WidgetLayout.scale(for: widgets, islandWidth: width)
         HStack(spacing: WidgetLayout.spacing) {
             if widgets.isEmpty {
-                Text("Nenhum widget. Use o botão acima para escolher.")
+                Text(tr("Nenhum widget. Use o botão acima para escolher."))
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(.white.opacity(0.5))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -718,7 +718,7 @@ struct TodayWidget: View {
                 .foregroundStyle(beforeExam ? Color.coral : Color.sol)
                 .contentTransition(.numericText())
                 .frame(height: 46)
-            Text(beforeExam ? "dias até \(store.data.examLabel)" : "dias de \(store.data.periodName.lowercased())")
+            Text(beforeExam ? tr("dias até \(store.data.examLabel)") : tr("dias de \(store.data.periodName.lowercased())"))
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(.white.opacity(0.7))
 
@@ -745,7 +745,7 @@ struct HabitsWidget: View {
         let complete = store.isDayComplete
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                WidgetTitle(text: complete ? "DIA COMPLETO" : "HÁBITOS", tint: complete ? .sol : .white.opacity(0.45))
+                WidgetTitle(text: complete ? tr("DIA COMPLETO") : tr("HÁBITOS"), tint: complete ? .sol : .white.opacity(0.45))
                 Spacer()
                 Text("\(store.doneCount)/\(store.todayHabits.count)")
                     .font(.system(size: 10.5, weight: .bold, design: .rounded))
@@ -828,7 +828,7 @@ struct EditButton: View {
                 .contentShape(Capsule())
         }
         .buttonStyle(PressScaleStyle())
-        .help("Editar widgets")
+        .help(tr("Editar widgets"))
         .onHover { inside in
             withAnimation(.easeOut(duration: 0.12)) { hovering = inside }
         }
@@ -850,11 +850,11 @@ struct AgendaWidget: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            WidgetTitle(text: "AGENDA")
+            WidgetTitle(text: tr("AGENDA"))
 
             Spacer(minLength: 0)
 
-            WidgetTitle(text: "AGORA", tint: .aqua)
+            WidgetTitle(text: tr("AGORA"), tint: .aqua)
             blockLine(time: store.currentBlock?.time, title: store.currentTitle, size: 14, opacity: 1)
             if let fraction = store.currentBlockFraction {
                 ThinBar(fraction: fraction, tint: .aqua, height: 3)
@@ -864,12 +864,12 @@ struct AgendaWidget: View {
             Spacer(minLength: 0)
 
             HStack(spacing: 5) {
-                WidgetTitle(text: "DEPOIS")
+                WidgetTitle(text: tr("DEPOIS"))
                 if let detail = store.timeToNextBlock {
                     WidgetTitle(text: detail, tint: .white.opacity(0.3))
                 }
             }
-            blockLine(time: store.nextBlock?.time, title: store.nextBlock?.title ?? "Fim da agenda", size: 12.5, opacity: 0.75)
+            blockLine(time: store.nextBlock?.time, title: store.nextBlock?.title ?? tr("Fim da agenda"), size: 12.5, opacity: 0.75)
 
             Spacer(minLength: 0)
 
@@ -915,15 +915,15 @@ enum Snapshot {
         let stores = [RoutineStore(now: monday, persist: false),
                       RoutineStore(now: monday.addingTimeInterval(-86400), persist: false)]
         stores.forEach { s in s.todayHabits.prefix(2).forEach(s.toggle) }
-        let alert = IslandAlert(icon: "clock.fill", title: "Agora: Projeto",
-                                subtitle: "14:00 · Depois: 17:00 Leitura", tint: .aqua)
+        let alert = IslandAlert(icon: "clock.fill", title: tr("Agora: Projeto"),
+                                subtitle: tr("14:00 · Depois: 17:00 Leitura"), tint: .aqua)
         var pill = NotchGeometry(hasNotch: false, notchWidth: 0, notchHeight: 26)
         pill.compact = true
         // A pílula mostra os widgets novos, para conferir todos numa imagem só.
         var custom = stores[1].data
         custom.widgets = [WidgetConfig(.week), WidgetConfig(.pomodoro),
                           WidgetConfig(.claude),
-                          WidgetConfig(.countdown, title: "Viagem", date: "2026-12-24", tint: "coral")]
+                          WidgetConfig(.countdown, title: tr("Viagem"), date: "2026-12-24", tint: "coral")]
         stores[1].replace(custom)
         stores[1].claude.setPreview(.ready(
             session: .init(percent: 42, resetsAt: monday.addingTimeInterval(-86400 + 2 * 3600 + 600)),
@@ -937,8 +937,8 @@ enum Snapshot {
             return true
         }
         let music = RoutineStore(now: monday, persist: false)
-        music.spotify.setPreview(.init(id: "x", name: "Nome de uma música bem comprida", artist: "Artista",
-                                       album: "Disco", duration: 214, artworkURL: nil),
+        music.spotify.setPreview(.init(id: "x", name: tr("Nome de uma música bem comprida"), artist: tr("Artista"),
+                                       album: tr("Disco"), duration: 214, artworkURL: nil),
                                  playing: true, position: 83, artwork: cover)
         let silent = RoutineStore(now: monday, persist: false)
         silent.spotify.setPreview(nil, playing: false, position: 0, artwork: nil)

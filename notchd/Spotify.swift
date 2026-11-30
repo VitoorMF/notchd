@@ -365,7 +365,7 @@ struct SpotifyWidget: View {
                 SpotifyLogo()
                     .fill(Color.spotifyGreen, style: FillStyle(eoFill: true))
                     .frame(width: 12, height: 12)
-                WidgetTitle(text: "TOCANDO AGORA")
+                WidgetTitle(text: tr("TOCANDO AGORA"))
                 Spacer()
                 if spotify.status == .loaded {
                     Equalizer(playing: spotify.isPlaying, tint: .spotifyGreen)
@@ -376,11 +376,11 @@ struct SpotifyWidget: View {
             case .loaded:
                 if let track = spotify.track { player(track) }
             case .closed:
-                empty("Spotify fechado", button: SpotifyMonitor.isInstalled ? "Abrir Spotify" : nil) { spotify.openApp() }
+                empty(tr("Spotify fechado"), button: SpotifyMonitor.isInstalled ? tr("Abrir Spotify") : nil) { spotify.openApp() }
             case .idle:
-                empty("Nada tocando", button: "Tocar") { spotify.playPause() }
+                empty(tr("Nada tocando"), button: tr("Tocar")) { spotify.playPause() }
             case .denied:
-                empty("Sem permissão para controlar o Spotify", button: "Abrir Ajustes") { spotify.openAutomationSettings() }
+                empty(tr("Sem permissão para controlar o Spotify"), button: tr("Abrir Ajustes")) { spotify.openAutomationSettings() }
             }
         }
         .widgetTile()
@@ -400,7 +400,7 @@ struct SpotifyWidget: View {
                 .lineLimit(1)
                 Spacer(minLength: 0)
             }
-            .opensOnClick("Abrir o Spotify") { spotify.openApp() }
+            .opensOnClick(tr("Abrir o Spotify")) { spotify.openApp() }
             .padding(.top, 10)
 
             Spacer(minLength: 6)

@@ -24,10 +24,10 @@ struct MenuContent: View {
 
     var body: some View {
         if let update = updates.available {
-            Button("Baixar o notchd \(update.version)…") { NSWorkspace.shared.open(update.url) }
+            Button(tr("Baixar o notchd \(update.version)…")) { NSWorkspace.shared.open(update.url) }
             Divider()
         }
-        Toggle("Abrir ao iniciar o Mac", isOn: $openAtLogin)
+        Toggle(tr("Abrir ao iniciar o Mac"), isOn: $openAtLogin)
             .onChange(of: openAtLogin) { _, enabled in
                 do {
                     if enabled {
@@ -41,16 +41,16 @@ struct MenuContent: View {
                 let actual = SMAppService.mainApp.status == .enabled
                 if actual != openAtLogin { openAtLogin = actual }
             }
-        Toggle("Mostrar resumo ao lado do notch", isOn: $sideLabels)
-        Toggle("Avisar de versões novas", isOn: $checkUpdates)
+        Toggle(tr("Mostrar resumo ao lado do notch"), isOn: $sideLabels)
+        Toggle(tr("Avisar de versões novas"), isOn: $checkUpdates)
             .onChange(of: checkUpdates) { _, _ in UpdateChecker.shared.settingChanged() }
-        Button("Editar widgets…") { AppDelegate.shared?.openEditor() }
+        Button(tr("Editar widgets…")) { AppDelegate.shared?.openEditor() }
             .keyboardShortcut(",")
-        Button("Mostrar arquivo de dados") {
+        Button(tr("Mostrar arquivo de dados")) {
             NSWorkspace.shared.activateFileViewerSelecting([RoutineStore.fileURL])
         }
         Divider()
-        Button("Sair") { NSApp.terminate(nil) }
+        Button(tr("Sair")) { NSApp.terminate(nil) }
             .keyboardShortcut("q")
     }
 }
@@ -86,7 +86,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                 backing: .buffered, defer: false
             )
-            window.title = "Editar widgets"
+            window.title = tr("Editar widgets")
             // A prévia da ilha sobe até o topo, por baixo da barra de título.
             window.titleVisibility = .hidden
             window.titlebarAppearsTransparent = true
@@ -107,6 +107,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         NSApp.activate(ignoringOtherApps: true)
         editorWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    /// Fecha e abre o app de novo (o idioma só troca ao reabrir).
+    static func relaunch() {
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.createsNewApplicationInstance = true
+        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: configuration) { _, _ in
+            DispatchQueue.main.async { NSApp.terminate(nil) }
+        }
     }
 
     /// Só para a demonstração: onde a janela do editor está (se aberta) e como fechá-la.
@@ -339,11 +348,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                         }
                     }
                 case "confetti":
-                    self?.island.present(IslandAlert(icon: "sparkles", title: "Dia completo!",
-                                                     subtitle: "Todos os 5 hábitos feitos. Mandou bem.", tint: .sol, mascot: .confetti))
+                    self?.island.present(IslandAlert(icon: "sparkles", title: tr("Dia completo!"),
+                                                     subtitle: tr("Todos os 5 hábitos feitos. Mandou bem."), tint: .sol, mascot: .confetti))
                 default:
-                    self?.island.present(IslandAlert(icon: "clock.fill", title: "Agora: Projeto",
-                                                     subtitle: "14:00 · Depois: 17:00 Leitura", tint: .aqua))
+                    self?.island.present(IslandAlert(icon: "clock.fill", title: tr("Agora: Projeto"),
+                                                     subtitle: tr("14:00 · Depois: 17:00 Leitura"), tint: .aqua))
                 }
             }
         }

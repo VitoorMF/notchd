@@ -76,7 +76,8 @@ private struct OpensOnClick: ViewModifier {
 struct WeekWidget: View {
     @ObservedObject var store: RoutineStore
 
-    private static let initials = ["D", "S", "T", "Q", "Q", "S", "S"]
+    /// De domingo a sábado, no idioma da interface: "D S T Q Q S S" ou "S M T W T F S".
+    private static let initials = Day.calendar.veryShortWeekdaySymbols
 
     var body: some View {
         let days = store.weekDays
@@ -84,7 +85,7 @@ struct WeekWidget: View {
         let total = days.map(\.total).reduce(0, +)
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                WidgetTitle(text: "SEMANA")
+                WidgetTitle(text: tr("SEMANA"))
                 Spacer()
                 Text("\(done)/\(total)")
                     .font(.system(size: 10.5, weight: .bold, design: .rounded))
@@ -126,7 +127,7 @@ struct ClockWidget: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            WidgetTitle(text: "AGORA")
+            WidgetTitle(text: tr("AGORA"))
 
             Spacer(minLength: 0)
 
@@ -144,14 +145,14 @@ struct ClockWidget: View {
 
             Spacer(minLength: 0)
 
-            Text("\(Int((store.dayFraction * 100).rounded()))% do dia")
+            Text(tr("\(Int((store.dayFraction * 100).rounded()))% do dia"))
                 .font(.system(size: 9.5, weight: .medium))
                 .foregroundStyle(.white.opacity(0.45))
             ThinBar(fraction: store.dayFraction, tint: .aqua)
                 .padding(.top, 5)
         }
         .widgetTile()
-        .opensOnClick("Abrir o Relógio") { AppLink.open(AppLink.clockApp) }
+        .opensOnClick(tr("Abrir o Relógio")) { AppLink.open(AppLink.clockApp) }
     }
 }
 
@@ -164,9 +165,9 @@ struct NoteWidget: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
                 Circle().fill(config.color).frame(width: 6, height: 6)
-                WidgetTitle(text: (config.title ?? "Nota").uppercased(), tint: config.color)
+                WidgetTitle(text: (config.title ?? tr("Nota")).uppercased(), tint: config.color)
             }
-            Text(config.text ?? "Escreva sua nota em Editar widgets.")
+            Text(config.text ?? tr("Escreva sua nota em Editar widgets."))
                 .font(.system(size: 13, weight: .medium, design: .rounded))
                 .foregroundStyle(.white.opacity(config.text == nil ? 0.4 : 0.9))
                 .lineSpacing(2)
@@ -189,7 +190,7 @@ struct CountdownWidget: View {
         let target = config.date.flatMap(Day.date)
         let days = target.map { Day.days(from: now, to: $0) }
         VStack(alignment: .leading, spacing: 0) {
-            WidgetTitle(text: (config.title ?? "Contagem").uppercased())
+            WidgetTitle(text: (config.title ?? tr("Contagem")).uppercased())
 
             Spacer(minLength: 0)
 
@@ -207,7 +208,7 @@ struct CountdownWidget: View {
 
             Spacer(minLength: 0)
 
-            Text(target.map(Day.dayMonth) ?? "Escolha a data no editor")
+            Text(target.map(Day.dayMonth) ?? tr("Escolha a data no editor"))
                 .font(.system(size: 9.5, weight: .medium))
                 .foregroundStyle(.white.opacity(0.45))
                 .lineLimit(1)
@@ -216,10 +217,10 @@ struct CountdownWidget: View {
     }
 
     private func caption(_ days: Int?) -> String {
-        guard let days else { return "sem data" }
-        if days == 0 { return "é hoje" }
+        guard let days else { return tr("sem data") }
+        if days == 0 { return tr("é hoje") }
         let unit = abs(days) == 1 ? "dia" : "dias"
-        return days > 0 ? "\(unit) até lá" : "\(unit) atrás"
+        return days > 0 ? tr("\(unit) até lá") : tr("\(unit) atrás")
     }
 }
 
@@ -235,7 +236,7 @@ struct WaterWidget: View {
         let done = count >= goal
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 4) {
-                WidgetTitle(text: done ? "ÁGUA · META BATIDA" : "ÁGUA", tint: done ? .aqua : .white.opacity(0.45))
+                WidgetTitle(text: done ? tr("ÁGUA · META BATIDA") : tr("ÁGUA"), tint: done ? .aqua : .white.opacity(0.45))
                 Spacer(minLength: 0)
                 Text(RoutineStore.liters(count * store.glassML))
                     .font(.system(size: 9.5, weight: .semibold, design: .rounded))
@@ -255,7 +256,7 @@ struct WaterWidget: View {
                         .foregroundStyle(done ? Color.aqua : .white)
                         .contentTransition(.numericText())
                         .frame(height: 40)
-                    Text("de \(goal) copos")
+                    Text(tr("de \(goal) copos"))
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(.white.opacity(0.7))
                 }
@@ -265,7 +266,7 @@ struct WaterWidget: View {
 
             HStack(spacing: 6) {
                 Button { store.addWater(1) } label: {
-                    Label("Copo", systemImage: "plus")
+                    Label(tr("Copo"), systemImage: "plus")
                         .font(.system(size: 11.5, weight: .bold, design: .rounded))
                         .foregroundStyle(.black)
                         .frame(maxWidth: .infinity)
@@ -274,7 +275,7 @@ struct WaterWidget: View {
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
-                .help("Bebi um copo (\(store.glassML) ml)")
+                .help(tr("Bebi um copo (\(store.glassML) ml)"))
                 Button { store.addWater(-1) } label: {
                     Image(systemName: "minus")
                         .font(.system(size: 10, weight: .bold))
@@ -285,7 +286,7 @@ struct WaterWidget: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(count == 0)
-                .help("Tirar um copo")
+                .help(tr("Tirar um copo"))
             }
         }
         .widgetTile()
