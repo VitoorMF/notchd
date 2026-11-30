@@ -1,64 +1,76 @@
 # notchd
 
-*Um daemon que mora no notch, como o `launchd` e o `sshd`.*
+**English** · [Português](README.pt-BR.md)
 
-Transforma o notch do MacBook numa ilha com widgets. Passe o mouse no notch e ele se abre com o que você escolher: hábitos do dia, agenda, pomodoro, Spotify, o limite de uso do Claude e mais. Enquanto o Claude Code trabalha, um bichinho fica pendurado no notch e te cutuca quando ele termina.
+*A daemon that lives in the notch, like `launchd` and `sshd`.*
 
-App nativo para macOS, feito em SwiftUI. É um projeto pessoal, de código aberto e grátis.
+Turns the MacBook notch into an island with widgets. Hover over the notch and it opens with whatever you choose: today's habits, your schedule, a pomodoro timer, Spotify, your Claude usage limit and more. While Claude Code is working, a little pixel-art buddy hangs from the notch and pokes you when it's done.
 
-![O notchd em uso: a ilha abre, hábitos marcados, pomodoro, troca de música e o bichinho do Claude](docs/demo.gif)
+A native macOS app, built with SwiftUI. It's a personal project, free and open source.
 
-> *In English:* a SwiftUI app that turns the MacBook notch into a hover-to-expand island with widgets (habits, schedule with macOS Calendar events, pomodoro, Spotify, Claude usage limits). A pixel-art buddy hangs from the notch while Claude Code is working and pokes you when it's done. The UI is in Brazilian Portuguese. Build instructions are below.
+![notchd in use: the island opens, habits get checked, pomodoro, a track change and the Claude buddy](docs/demo.gif)
 
-## O que tem
+> **Heads up:** the app's interface is in Brazilian Portuguese only, for now. This page uses the Portuguese names you'll see on screen, with a translation next to them.
 
-- **Ilha que abre ao passar o mouse.** Ela abre com mola e fecha sozinha. Fechada, pode mostrar um resumo ao lado do notch, como os hábitos do dia e quantos dias faltam para um evento.
-- **Widgets**, até 4 de cada vez:
-  - **Rumo a…:** a data de hoje, os dias até um evento (prova, viagem, show…) e o andamento de um período, como as férias.
-  - **Hábitos:** a lista do dia, para marcar.
-  - **Semana:** os hábitos feitos nos últimos 7 dias.
-  - **Agenda:** o bloco de agora e o próximo, juntando sua rotina com os eventos de hoje do Calendário do Mac. Entre um bloco e outro, mostra "Livre".
-  - **Relógio:** a hora e quanto do dia já passou.
-  - **Pomodoro:** timer de foco e pausas, com o tempo aparecendo na ilha fechada.
-  - **Claude:** o limite de uso do plano, na janela de 5 h e na semana.
-  - **Tocando agora:** a música do Spotify, com capa e controles.
-  - **Água:** os copos do dia, a meta e um lembrete para beber.
-  - **Nota** e **Contagem:** pode haver mais de uma de cada.
-- **Editor de arrastar.**
-  - No topo fica a ilha de verdade; embaixo, uma bandeja com os widgets. Arraste um para a ilha para pôr ou para cima de outro para trocar.
-  - Na ilha, arraste para os lados para reordenar, ou para baixo para tirar.
-  - Clique num widget para abrir os ajustes dele, com a prévia ao vivo ao lado e um editor próprio para cada um: roletas no Pomodoro, uma régua de dias no Rumo a… e a linha do tempo na Agenda.
-  - Datas e horas mudam rolando por cima (trackpad ou roda do mouse) ou arrastando para cima e para baixo.
-- **Agenda como linha do tempo.**
-  - Uma rotina para dias úteis e outra para o fim de semana.
-  - Arraste um bloco para mudar a hora e puxe a borda de baixo para mudar a duração, de 15 em 15 minutos (com ⌥, de 5 em 5). Clique duas vezes num espaço vazio para criar um bloco ali.
-  - Os blocos não precisam ficar colados: pode sobrar tempo livre entre eles.
-- **Eventos do Calendário (Google, iCloud, Outlook…).**
-  - O notchd lê o app Calendário do Mac, então serve qualquer conta que esteja nele. Para o Google Agenda, adicione a conta em **Ajustes do Sistema › Contas de Internet**.
-  - Nos ajustes da Agenda, em **Agendas do Mac**, clique em **Conectar** e escolha quais agendas entram.
-  - Os eventos de hoje aparecem no widget e numa coluna ao lado da linha do tempo, na cor de cada agenda. Clicar num evento abre o Calendário.
-  - É só leitura: o notchd não cria nem muda eventos. Eventos de dia inteiro e cancelados ficam de fora.
-- **Bichinho do Claude.** Ele fica pendurado no notch enquanto o Claude Code trabalha:
-  - lâmpada quando está pensando;
-  - capacete e picareta quando roda ferramentas;
-  - balão quando está escrevendo.
+## What's in it
 
-  Quando o Claude termina, ele te cutuca, e levanta a mão quando o Claude faz uma pergunta ou pede permissão. Também dá para deixar o bichinho aparecer só nesses avisos.
-- **Avisos.** A ilha avisa quando começa um bloco ou evento da agenda, quando você completa o dia e quando o Claude termina a vez, espera por você ou se aproxima do limite.
+- **An island that opens on hover.** It springs open and closes by itself. When closed, it can show a summary next to the notch, like today's habits and the days left until an event.
+- **Widgets**, up to 4 at a time:
+  - **Rumo a… (countdown to):** today's date, the days until an event (an exam, a trip, a concert…) and the progress of a period, like a vacation.
+  - **Hábitos (habits):** today's list, to check off.
+  - **Semana (week):** the habits done in the last 7 days.
+  - **Agenda (schedule):** the current block and the next one, mixing your routine with today's events from the macOS Calendar. Between blocks, it shows "Livre" (free).
+  - **Relógio (clock):** the time and how much of the day has passed.
+  - **Pomodoro:** a focus and break timer, with the time showing on the closed island.
+  - **Claude:** your plan's usage limit, for the 5-hour window and the week.
+  - **Tocando agora (now playing):** the Spotify track, with cover art and controls.
+  - **Água (water):** today's glasses, your goal and a reminder to drink.
+  - **Nota (note)** and **Contagem (countdown):** you can have more than one of each.
+- **A drag-and-drop editor.**
+  - The real island sits at the top; below it, a tray with the widgets. Drag one onto the island to add it, or onto another widget to swap them.
+  - On the island, drag sideways to reorder, or down to remove.
+  - Click a widget to open its settings, with a live preview next to them and a dedicated editor for each: wheels for the Pomodoro, a day ruler for Rumo a… and a timeline for the Agenda.
+  - Dates and times change by scrolling over them (trackpad or mouse wheel) or by dragging up and down.
+- **The schedule as a timeline.**
+  - One routine for weekdays and another for the weekend.
+  - Drag a block to change its time and pull its bottom edge to change its duration, in 15-minute steps (5-minute steps with ⌥). Double-click an empty spot to create a block there.
+  - Blocks don't have to touch: you can leave free time between them.
+- **Calendar events (Google, iCloud, Outlook…).**
+  - notchd reads the macOS Calendar app, so any account added there works. For Google Calendar, add the account in **System Settings › Internet Accounts**.
+  - In the Agenda settings, under **Agendas do Mac** (Mac calendars), click **Conectar** (connect) and choose which calendars to include.
+  - Today's events show up in the widget and in a column next to the timeline, in each calendar's color. Clicking an event opens Calendar.
+  - It's read-only: notchd never creates or changes events. All-day and canceled events are left out.
+- **The Claude buddy.** It hangs from the notch while Claude Code is working:
+  - a light bulb when it's thinking;
+  - a hard hat and a pickaxe when it's running tools;
+  - a speech bubble when it's writing.
 
-![Personalizando: tirar widgets da ilha e pôr outros pelo editor](docs/personalizar.gif)
+  When Claude finishes, the buddy pokes you, and it raises its hand when Claude asks a question or needs permission. You can also have the buddy show up only for those alerts.
+- **Alerts.** The island tells you when a schedule block or event starts, when you complete your day, and when Claude finishes its turn, is waiting for you or is getting close to the limit.
 
-![Ilha aberta com os widgets de hoje, hábitos e agenda](docs/ilha-aberta.png)
+![Customizing: removing widgets from the island and adding others through the editor](docs/personalizar.gif)
 
-![Widgets: semana, pomodoro, limite do Claude e contagem](docs/widgets.png)
+![The open island with today's widgets, habits and schedule](docs/ilha-aberta.png)
 
-![Spotify: capa e equalizador na ilha fechada, e o widget](docs/spotify.png)
+![Widgets: week, pomodoro, Claude limit and countdown](docs/widgets.png)
 
-![O bichinho do Claude trabalhando e escrevendo](docs/bichinho.png)
+![Spotify: cover art and equalizer on the closed island, and the widget](docs/spotify.png)
 
-## Instalar
+![The Claude buddy working and writing](docs/bichinho.png)
 
-Precisa de **macOS 14 (Sonoma) ou mais novo** e do **Xcode 16 ou mais novo**. Fica melhor num MacBook com notch, mas funciona em qualquer Mac: sem notch, ela vira uma pílula no topo da tela.
+## Install
+
+Requires **macOS 14 (Sonoma) or later**. It looks best on a MacBook with a notch, but works on any Mac: without a notch, the island becomes a pill at the top of the screen.
+
+### Download the app
+
+1. Download the notchd zip from the [latest release](https://github.com/VitoorMF/notchd/releases/latest) and unzip it.
+2. Drag `notchd.app` to your **Applications** folder and open it.
+3. macOS will block it the first time, because the app is not signed or notarized by Apple (that requires a paid developer account). Go to **System Settings › Privacy & Security**, scroll to the notice about notchd and click **Open Anyway**.
+
+### Or build it yourself
+
+Requires **Xcode 16 or later**.
 
 ```bash
 git clone https://github.com/VitoorMF/notchd.git
@@ -67,100 +79,97 @@ xcodebuild -project notchd.xcodeproj -scheme notchd -configuration Release -deri
 open build/Build/Products/Release/notchd.app
 ```
 
-Outra opção é abrir `notchd.xcodeproj` no Xcode e apertar ⌘R.
+You can also open `notchd.xcodeproj` in Xcode and press ⌘R. An app built on your own machine opens right away, with no Gatekeeper warning.
 
-O app fica só na barra de menus, no ícone de sol, e não aparece no Dock. Pelo menu dá para:
-- abrir o editor (⌘,);
-- ligar "Abrir ao iniciar o Mac";
-- encontrar o arquivo de dados;
-- baixar uma versão nova, quando houver.
+### Using it
 
-Para tê-lo sempre à mão, copie o `notchd.app` para `/Aplicativos`.
+The app lives only in the menu bar, under the sun icon, and doesn't show in the Dock. From the menu you can:
+- open the editor (**Editar widgets…**, ⌘,);
+- turn on **Abrir ao iniciar o Mac** (open at login);
+- find the data file (**Mostrar arquivo de dados**);
+- download a new version, when there is one.
 
-> **Por que compilar?** O app não é assinado nem notarizado pela Apple, porque isso exige uma conta de desenvolvedor paga. Compilado na sua máquina, ele abre direto. Se você baixar um `.app` pronto de outra pessoa, o macOS vai bloquear. Aí é preciso ir em **Ajustes do Sistema › Privacidade e Segurança** e clicar em **Abrir mesmo assim**.
+## Privacy and permissions
 
-## Privacidade e permissões
+Everything runs on your Mac. There is no server of its own, no account and no data collection.
 
-Tudo roda no seu Mac. Não há servidor próprio, conta nem coleta de dados.
-
-- **Seus dados** (hábitos, agenda, datas e widgets) ficam em `~/Library/Application Support/notchd/dados.json`.
-- **Versões novas.** Uma vez por dia o app pergunta ao GitHub (`api.github.com`) qual é a última versão publicada deste repositório. Não envia nada além do pedido e não baixa nem instala nada: só avisa na ilha e põe um item no menu que abre a página. Dá para desligar no menu, em **Avisar de versões novas**.
-- **Calendário.**
-  - Só é usado se você clicar em **Conectar** nos ajustes da Agenda. Aí o macOS pergunta uma vez se o notchd pode acessar o Calendário.
-  - O app lê os eventos de hoje pelo EventKit, o mesmo que o app Calendário usa. A sincronização com o Google, o iCloud e outros fica com o próprio macOS: o notchd não faz login em nenhuma conta.
-  - Nada é alterado nas agendas e nenhum evento é salvo no `dados.json`.
-  - Para desligar, use o botão nos ajustes da Agenda ou tire o acesso em **Ajustes do Sistema › Privacidade e Segurança › Calendários**.
+- **Your data** (habits, schedule, dates and widgets) is stored in `~/Library/Application Support/notchd/dados.json`.
+- **New versions.** Once a day the app asks GitHub (`api.github.com`) for the latest published release of this repository. It sends nothing besides the request and doesn't download or install anything: it only shows an alert on the island and adds a menu item that opens the page. You can turn it off in the menu, under **Avisar de versões novas** (notify me of new versions).
+- **Calendar.**
+  - Only used if you click **Conectar** in the Agenda settings. macOS then asks once whether notchd may access your Calendar.
+  - The app reads today's events through EventKit, the same framework the Calendar app uses. Syncing with Google, iCloud and others is handled by macOS itself: notchd doesn't sign in to any account.
+  - Nothing is changed in your calendars, and no event is saved to `dados.json`.
+  - To turn it off, use the button in the Agenda settings or revoke access in **System Settings › Privacy & Security › Calendars**.
 - **Spotify.**
-  - O app conversa com o app do Spotify via AppleScript, por isso o macOS pede permissão de **Automação** uma vez.
-  - Ele só faz isso com o widget na ilha e nunca abre o Spotify sozinho.
-  - A capa da música é baixada do servidor de imagens do Spotify.
-  - O player do navegador não aparece.
+  - The app talks to the Spotify app through AppleScript, so macOS asks for **Automation** permission once.
+  - It only does that while the widget is on the island, and it never launches Spotify by itself.
+  - Cover art is downloaded from Spotify's image server.
+  - The web player isn't supported.
 - **Claude.**
-  - **Fim da vez e bichinho:** o app lê os registros locais do Claude Code, em `~/.claude/projects`, para saber quando uma sessão está pensando, trabalhando ou terminou. Nada disso sai do Mac.
-  - **Widget de limite:** o app usa o login do próprio Claude Code, guardado no Keychain como `Claude Code-credentials`. Com ele, consulta o uso do plano em `api.anthropic.com`. Isso só acontece com **Limite de uso** ligado nos ajustes do Claude. Ele liga sozinho quando você põe o widget do Claude na ilha; desligado, o app não toca no Keychain e os avisos de limite não aparecem.
-  - **Renovação do login:** quando o login expira, o app o renova em `platform.claude.com` e grava o login novo no mesmo item do Keychain, como o Claude Code faria.
-  - **Para onde vai o token:** ele só é enviado a esses dois endereços da Anthropic e nunca é registrado em log nem guardado em outro lugar.
-  - **Endpoint não oficial:** o endpoint de uso não é documentado publicamente e pode mudar, e aí o widget para de funcionar.
-  - **Pedido de acesso:** na primeira vez que o limite é ligado, o macOS pergunta se o app pode acessar esse item do Keychain.
-  - **Pedidos de permissão (opcional):** para avisar quando o Claude Code pede permissão, o notchd pode instalar um hook em `~/.claude/settings.json`, ligado nos ajustes do Claude. Ele guarda uma cópia do arquivo original, e desligar tira o hook. O hook só grava os avisos num arquivo local em `~/Library/Application Support/notchd/`.
+  - **End of turn and the buddy:** the app reads Claude Code's local logs, in `~/.claude/projects`, to know when a session is thinking, working or done. None of that leaves your Mac.
+  - **Limit widget:** the app uses Claude Code's own login, stored in the Keychain as `Claude Code-credentials`. With it, it checks your plan's usage at `api.anthropic.com`. This only happens with **Limite de uso** (usage limit) turned on in the Claude settings. It turns on by itself when you put the Claude widget on the island; when off, the app doesn't touch the Keychain and limit alerts don't show.
+  - **Login renewal:** when the login expires, the app renews it at `platform.claude.com` and writes the new login back to the same Keychain item, as Claude Code would.
+  - **Where the token goes:** it's only sent to those two Anthropic addresses, and it's never logged or stored anywhere else.
+  - **Unofficial endpoint:** the usage endpoint isn't publicly documented and may change, in which case the widget stops working.
+  - **Access prompt:** the first time the limit is turned on, macOS asks whether the app may access that Keychain item.
+  - **Permission requests (optional):** to alert you when Claude Code asks for permission, notchd can install a hook in `~/.claude/settings.json`, turned on in the Claude settings (**Pedidos de permissão**). It keeps a copy of the original file, and turning it off removes the hook. The hook only writes the alerts to a local file in `~/Library/Application Support/notchd/`.
 
-## Desinstalar
+## Uninstall
 
-1. Nos ajustes do Claude, desligue **Pedidos de permissão** (isso tira o hook de `~/.claude/settings.json`).
-2. No menu do app, desligue **Abrir ao iniciar o Mac** e clique em **Sair**.
-3. Apague o `notchd.app` e a pasta `~/Library/Application Support/notchd`.
+1. In the Claude settings, turn off **Pedidos de permissão** (this removes the hook from `~/.claude/settings.json`).
+2. In the app's menu, turn off **Abrir ao iniciar o Mac** and click **Sair** (quit).
+3. Delete `notchd.app` and the folder `~/Library/Application Support/notchd`.
 
-## Para desenvolver
+## Development
 
-A assinatura padrão é ad-hoc, que compila em qualquer Mac. O porém é que, a cada recompilação, o macOS volta a pedir a senha para ler o login do Claude Code. Para evitar isso, crie um `Signing.local.xcconfig` com o seu certificado de desenvolvimento; o passo a passo está em [Signing.xcconfig](Signing.xcconfig).
+The default signing is ad-hoc, which builds on any Mac. The catch is that after every rebuild macOS asks for your password again to read the Claude Code login. To avoid that, create a `Signing.local.xcconfig` with your development certificate; the steps are in [Signing.xcconfig](Signing.xcconfig) (in Portuguese, like the code comments).
 
+The code is in `notchd/`:
 
-O código está em `notchd/`:
-
-| Arquivo | O que tem |
+| File | What's in it |
 |---|---|
-| `NotchdApp.swift` | App, menu, painel e ligações entre as partes |
-| `IslandModel.swift` | Estados da ilha (fechada, aviso, aberta) e geometria do notch |
-| `IslandView.swift` | Desenho da ilha, animações, arrastar widgets |
+| `NotchdApp.swift` | App, menu, panel and the wiring between the parts |
+| `IslandModel.swift` | Island states (closed, alert, open) and notch geometry |
+| `IslandView.swift` | Drawing the island, animations, dragging widgets |
 | `Widgets.swift`, `Pomodoro.swift`, `Spotify.swift` | Widgets |
-| `CalendarSource.swift` | Eventos de hoje do Calendário do Mac (EventKit) |
-| `ClaudeMonitor.swift`, `ClaudeHook.swift` | Limite de uso e atividade do Claude Code, e o hook de permissão |
-| `Mascots.swift` | O bichinho em pixel art e o confete |
-| `Updates.swift` | Aviso de versão nova, consultando as Releases do GitHub |
-| `Demo.swift` | Modo de demonstração (`--demo`), para gravar vídeos |
-| `EditorView.swift`, `Scrub.swift` | Janela de edição e os campos que mudam rolando |
-| `RoutineStore.swift`, `Models.swift` | Dados, rotina do dia e avisos |
+| `CalendarSource.swift` | Today's events from the macOS Calendar (EventKit) |
+| `ClaudeMonitor.swift`, `ClaudeHook.swift` | Claude Code usage limit and activity, and the permission hook |
+| `Mascots.swift` | The pixel-art buddy and the confetti |
+| `Updates.swift` | New-version alert, checking GitHub Releases |
+| `Demo.swift` | Demo mode (`--demo`), for recording videos |
+| `EditorView.swift`, `Scrub.swift` | The editor window and the scrub-to-change fields |
+| `RoutineStore.swift`, `Models.swift` | Data, the day's routine and alerts |
 
-O ícone do app é desenhado por um script: `swift tools/make-icon.swift saida.png` gera a imagem de 1024 px, e os tamanhos menores em `notchd/Assets.xcassets` saem dela.
+The app icon is drawn by a script: `swift tools/make-icon.swift out.png` renders the 1024 px image, and the smaller sizes in `notchd/Assets.xcassets` come from it.
 
-Opções úteis para testar, rodando o executável em `notchd.app/Contents/MacOS/notchd`:
+Useful options for testing, running the executable at `notchd.app/Contents/MacOS/notchd`:
 
-| Opção | O que faz |
+| Option | What it does |
 |---|---|
-| `--snapshot arquivo.png` | Desenha os estados da ilha e dos widgets numa imagem e sai |
-| `--demo` | Modo de gravação: dados de exemplo e um fundo que cobre a tela. Espaço roda um passeio automático, as teclas 1 a 5 mudam o bichinho e Esc sai |
-| `--demo-alert claude` | Passa o bichinho por todos os humores |
-| `--demo-alert confetti` | Mostra o aviso de dia completo |
-| `--dump-editor arquivo.png geral` | Salva a janela do editor; também aceita `galeria`, `tipo:agenda` ou `vaga:0` |
-| `--update-check` | Consulta a última Release no GitHub e mostra no terminal se é mais nova que a instalada |
-| `--claude-print` | Mostra no terminal o limite e a atividade lidos do Claude |
+| `--snapshot file.png` | Draws the island and widget states into an image and quits |
+| `--demo` | Recording mode: sample data and a backdrop that covers the screen. Space runs an automatic tour, keys 1 to 5 change the buddy and Esc quits |
+| `--demo-alert claude` | Cycles the buddy through all its moods |
+| `--demo-alert confetti` | Shows the day-complete alert |
+| `--dump-editor file.png geral` | Saves the editor window; also accepts `galeria`, `tipo:agenda` or `vaga:0` |
+| `--update-check` | Checks the latest GitHub release and prints whether it's newer than the installed one |
+| `--claude-print` | Prints the limit and activity read from Claude |
 
-Com `--dump-editor`, a variável `NOTCH_EDITOR_HEIGHT=1000` deixa a janela mais alta, para caber tudo na imagem.
+With `--dump-editor`, the variable `NOTCH_EDITOR_HEIGHT=1000` makes the window taller, so everything fits in the image.
 
-### Publicar uma versão
+### Publishing a version
 
-O aviso de versão nova olha as Releases do GitHub, não os commits. Para a galera ser avisada:
+The new-version alert looks at GitHub Releases, not commits. To notify people:
 
-1. Suba o `MARKETING_VERSION` do projeto (por exemplo, de `1.0` para `1.1`) e faça o commit.
-2. Crie a tag com o mesmo número e um `v` na frente, e envie: `git tag v1.1 && git push origin v1.1`.
-3. No GitHub, publique uma Release a partir dessa tag, com as novidades no texto.
+1. Bump the project's `MARKETING_VERSION` (for example, from `1.0` to `1.1`) and commit.
+2. Create a tag with the same number and a leading `v`, and push it: `git tag v1.1 && git push origin v1.1`.
+3. On GitHub, publish a release from that tag, with the changes in the description.
 
-Rascunhos e pré-lançamentos não avisam ninguém.
+Drafts and pre-releases don't notify anyone.
 
-## Aviso
+## Disclaimer
 
-Projeto pessoal, sem vínculo com a Apple, a Anthropic ou o Spotify. "Claude" é marca da Anthropic e "Spotify" é marca da Spotify AB. As logos aparecem só para indicar as integrações.
+A personal project, not affiliated with Apple, Anthropic or Spotify. "Claude" is a trademark of Anthropic and "Spotify" is a trademark of Spotify AB. The logos appear only to indicate the integrations.
 
-## Licença
+## License
 
 [MIT](LICENSE)
