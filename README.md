@@ -8,32 +8,42 @@ App nativo para macOS, feito em SwiftUI. É um projeto pessoal, de código abert
 
 ![Ilha aberta com os widgets de hoje, hábitos e agenda](docs/ilha-aberta.png)
 
-> *In English:* a SwiftUI app that turns the MacBook notch into a hover-to-expand island with widgets (habits, schedule, pomodoro, Spotify, Claude usage limits). A pixel-art buddy hangs from the notch while Claude Code is working and pokes you when it's done. The UI is in Brazilian Portuguese. Build instructions are below.
+> *In English:* a SwiftUI app that turns the MacBook notch into a hover-to-expand island with widgets (habits, schedule with macOS Calendar events, pomodoro, Spotify, Claude usage limits). A pixel-art buddy hangs from the notch while Claude Code is working and pokes you when it's done. The UI is in Brazilian Portuguese. Build instructions are below.
 
 ## O que tem
 
-- **Ilha que abre ao passar o mouse.** Ela abre com mola e fecha sozinha. Fechada, pode mostrar um resumo ao lado do notch, como os hábitos do dia e quantos dias faltam para a prova.
+- **Ilha que abre ao passar o mouse.** Ela abre com mola e fecha sozinha. Fechada, pode mostrar um resumo ao lado do notch, como os hábitos do dia e quantos dias faltam para um evento.
 - **Widgets**, até 4 de cada vez:
-  - **Hoje e prova:** a data de hoje e os dias até uma prova.
+  - **Rumo a…:** a data de hoje, os dias até um evento (prova, viagem, show…) e o andamento de um período, como as férias.
   - **Hábitos:** a lista do dia, para marcar.
   - **Semana:** os hábitos feitos nos últimos 7 dias.
-  - **Agenda:** o bloco de agora e o próximo.
+  - **Agenda:** o bloco de agora e o próximo, juntando sua rotina com os eventos de hoje do Calendário do Mac. Entre um bloco e outro, mostra "Livre".
   - **Relógio:** a hora e quanto do dia já passou.
   - **Pomodoro:** timer de foco e pausas, com o tempo aparecendo na ilha fechada.
   - **Claude:** o limite de uso do plano, na janela de 5 h e na semana.
   - **Tocando agora:** a música do Spotify, com capa e controles.
   - **Nota** e **Contagem:** pode haver mais de uma de cada.
 - **Editor de arrastar.**
-  - Arraste os cards da galeria para a ilha.
-  - Na ilha, arraste para os lados para reordenar, ou para baixo para tirar. Ao tirar, aparecem pílulas para trocar por outro widget.
-  - Clique num widget para ver os ajustes dele.
+  - No topo fica a ilha de verdade; embaixo, uma bandeja com os widgets. Arraste um para a ilha para pôr ou para cima de outro para trocar.
+  - Na ilha, arraste para os lados para reordenar, ou para baixo para tirar.
+  - Clique num widget para abrir os ajustes dele, com a prévia ao vivo ao lado e um editor próprio para cada um: roletas no Pomodoro, uma régua de dias no Rumo a… e a linha do tempo na Agenda.
+  - Datas e horas mudam rolando por cima (trackpad ou roda do mouse) ou arrastando para cima e para baixo.
+- **Agenda como linha do tempo.**
+  - Uma rotina para dias úteis e outra para o fim de semana.
+  - Arraste um bloco para mudar a hora e puxe a borda de baixo para mudar a duração, de 15 em 15 minutos (com ⌥, de 5 em 5). Clique duas vezes num espaço vazio para criar um bloco ali.
+  - Os blocos não precisam ficar colados: pode sobrar tempo livre entre eles.
+- **Eventos do Calendário (Google, iCloud, Outlook…).**
+  - O notchd lê o app Calendário do Mac, então serve qualquer conta que esteja nele. Para o Google Agenda, adicione a conta em **Ajustes do Sistema › Contas de Internet**.
+  - Nos ajustes da Agenda, em **Agendas do Mac**, clique em **Conectar** e escolha quais agendas entram.
+  - Os eventos de hoje aparecem no widget e numa coluna ao lado da linha do tempo, na cor de cada agenda. Clicar num evento abre o Calendário.
+  - É só leitura: o notchd não cria nem muda eventos. Eventos de dia inteiro e cancelados ficam de fora.
 - **Bichinho do Claude.** Ele fica pendurado no notch enquanto o Claude Code trabalha:
   - lâmpada quando está pensando;
   - capacete e picareta quando roda ferramentas;
   - balão quando está escrevendo.
 
-  Quando o Claude termina, ele te cutuca. Também dá para deixar o bichinho aparecer só nesses avisos.
-- **Avisos.** A ilha avisa quando muda o bloco da agenda, quando você completa o dia e quando o Claude termina a vez ou se aproxima do limite.
+  Quando o Claude termina, ele te cutuca, e levanta a mão quando o Claude faz uma pergunta ou pede permissão. Também dá para deixar o bichinho aparecer só nesses avisos.
+- **Avisos.** A ilha avisa quando começa um bloco ou evento da agenda, quando você completa o dia e quando o Claude termina a vez, espera por você ou se aproxima do limite.
 
 ![Widgets: semana, pomodoro, limite do Claude e contagem](docs/widgets.png)
 
@@ -68,6 +78,11 @@ Para tê-lo sempre à mão, copie o `notchd.app` para `/Aplicativos`.
 Tudo roda no seu Mac. Não há servidor próprio, conta nem coleta de dados.
 
 - **Seus dados** (hábitos, agenda, datas e widgets) ficam em `~/Library/Application Support/notchd/dados.json`.
+- **Calendário.**
+  - Só é usado se você clicar em **Conectar** nos ajustes da Agenda. Aí o macOS pergunta uma vez se o notchd pode acessar o Calendário.
+  - O app lê os eventos de hoje pelo EventKit, o mesmo que o app Calendário usa. A sincronização com o Google, o iCloud e outros fica com o próprio macOS: o notchd não faz login em nenhuma conta.
+  - Nada é alterado nas agendas e nenhum evento é salvo no `dados.json`.
+  - Para desligar, use o botão nos ajustes da Agenda ou tire o acesso em **Ajustes do Sistema › Privacidade e Segurança › Calendários**.
 - **Spotify.**
   - O app conversa com o app do Spotify via AppleScript, por isso o macOS pede permissão de **Automação** uma vez.
   - Ele só faz isso com o widget na ilha e nunca abre o Spotify sozinho.
@@ -80,6 +95,7 @@ Tudo roda no seu Mac. Não há servidor próprio, conta nem coleta de dados.
   - **Para onde vai o token:** ele só é enviado a esses dois endereços da Anthropic e nunca é registrado em log nem guardado em outro lugar.
   - **Endpoint não oficial:** o endpoint de uso não é documentado publicamente e pode mudar, e aí o widget para de funcionar.
   - **Pedido de acesso:** na primeira vez, o macOS pergunta se o app pode acessar esse item do Keychain.
+  - **Pedidos de permissão (opcional):** para avisar quando o Claude Code pede permissão, o notchd pode instalar um hook em `~/.claude/settings.json`, ligado nos ajustes do Claude. Ele guarda uma cópia do arquivo original, e desligar tira o hook. O hook só grava os avisos num arquivo local em `~/Library/Application Support/notchd/`.
 
 ## Para desenvolver
 
@@ -91,9 +107,10 @@ O código está em `notchd/`:
 | `IslandModel.swift` | Estados da ilha (fechada, aviso, aberta) e geometria do notch |
 | `IslandView.swift` | Desenho da ilha, animações, arrastar widgets |
 | `Widgets.swift`, `Pomodoro.swift`, `Spotify.swift` | Widgets |
-| `ClaudeMonitor.swift` | Limite de uso e atividade do Claude Code |
+| `CalendarSource.swift` | Eventos de hoje do Calendário do Mac (EventKit) |
+| `ClaudeMonitor.swift`, `ClaudeHook.swift` | Limite de uso e atividade do Claude Code, e o hook de permissão |
 | `Mascots.swift` | O bichinho em pixel art e o confete |
-| `EditorView.swift` | Janela de edição |
+| `EditorView.swift`, `Scrub.swift` | Janela de edição e os campos que mudam rolando |
 | `RoutineStore.swift`, `Models.swift` | Dados, rotina do dia e avisos |
 
 Opções úteis para testar, rodando o executável em `notchd.app/Contents/MacOS/notchd`:
@@ -103,8 +120,10 @@ Opções úteis para testar, rodando o executável em `notchd.app/Contents/MacOS
 | `--snapshot arquivo.png` | Desenha os estados da ilha e dos widgets numa imagem e sai |
 | `--demo-alert claude` | Passa o bichinho por todos os humores |
 | `--demo-alert confetti` | Mostra o aviso de dia completo |
-| `--dump-editor arquivo.png geral` | Salva a janela do editor; também aceita `tipo:habits` ou `vaga:0` |
+| `--dump-editor arquivo.png geral` | Salva a janela do editor; também aceita `galeria`, `tipo:agenda` ou `vaga:0` |
 | `--claude-print` | Mostra no terminal o limite e a atividade lidos do Claude |
+
+Com `--dump-editor`, a variável `NOTCH_EDITOR_HEIGHT=1000` deixa a janela mais alta, para caber tudo na imagem.
 
 ## Aviso
 
