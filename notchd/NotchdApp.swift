@@ -19,8 +19,14 @@ struct NotchdApp: App {
 struct MenuContent: View {
     @State private var openAtLogin = SMAppService.mainApp.status == .enabled
     @AppStorage(NotchGeometry.sideLabelsKey) private var sideLabels = false
+    @AppStorage(UpdateChecker.enabledKey) private var checkUpdates = true
+    @ObservedObject private var updates = UpdateChecker.shared
 
     var body: some View {
+        if let update = updates.available {
+            Button("Baixar o notchd \(update.version)…") { NSWorkspace.shared.open(update.url) }
+            Divider()
+        }
         Toggle("Abrir ao iniciar o Mac", isOn: $openAtLogin)
             .onChange(of: openAtLogin) { _, enabled in
                 do {
@@ -36,6 +42,8 @@ struct MenuContent: View {
                 if actual != openAtLogin { openAtLogin = actual }
             }
         Toggle("Mostrar resumo ao lado do notch", isOn: $sideLabels)
+        Toggle("Avisar de versões novas", isOn: $checkUpdates)
+            .onChange(of: checkUpdates) { _, _ in UpdateChecker.shared.settingChanged() }
         Button("Editar widgets…") { AppDelegate.shared?.openEditor() }
             .keyboardShortcut(",")
         Button("Mostrar arquivo de dados") {
@@ -162,6 +170,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
 
+        // Depuração: consulta a última Release agora e diz o que achou.
+        if CommandLine.arguments.contains("--update-check") {
+            let current = UpdateChecker.currentVersion
+            for (a, b) in [("1.10", "1.9"), ("1.0.1", "1.0"), ("1.0", "1.0"), ("0.9", "1.0"), ("2", "1.9.9")] {
+                print("\(a) mais nova que \(b)? \(UpdateChecker.isNewer(a, than: b))")
+            }
+            UpdateChecker.shared.check { latest in
+                print("instalada=\(current) publicada=\(latest ?? "nenhuma Release")"
+                      + (latest.map { " nova=\(UpdateChecker.isNewer($0, than: current))" } ?? ""))
+                exit(0)
+            }
+            return
+        }
+
         // Depuração: imprime o que o monitor do Claude leu e sai.
         if CommandLine.arguments.contains("--claude-print") {
             // Com NOTCH_CLAUDE_ROOT, lê uma pasta de teste em vez dos registros de verdade.
@@ -275,6 +297,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         tracker = MouseTracker { [weak self] point in self?.mouseMoved(to: point) }
         store.start()
+        // Na demonstração não avisa de versão nova (apareceria na gravação).
+        if !Demo.isOn {
+            UpdateChecker.shared.onAlert = { [weak self] alert in self?.island.present(alert) }
+            UpdateChecker.shared.start()
+        }
 
         // Depuração: salva em PNG o que a janela está desenhando de verdade (estado fechado).
         if let index = CommandLine.arguments.firstIndex(of: "--dump"), CommandLine.arguments.count > index + 1 {

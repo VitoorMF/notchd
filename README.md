@@ -72,7 +72,8 @@ Outra opção é abrir `notchd.xcodeproj` no Xcode e apertar ⌘R.
 O app fica só na barra de menus, no ícone de sol, e não aparece no Dock. Pelo menu dá para:
 - abrir o editor (⌘,);
 - ligar "Abrir ao iniciar o Mac";
-- encontrar o arquivo de dados.
+- encontrar o arquivo de dados;
+- baixar uma versão nova, quando houver.
 
 Para tê-lo sempre à mão, copie o `notchd.app` para `/Aplicativos`.
 
@@ -83,6 +84,7 @@ Para tê-lo sempre à mão, copie o `notchd.app` para `/Aplicativos`.
 Tudo roda no seu Mac. Não há servidor próprio, conta nem coleta de dados.
 
 - **Seus dados** (hábitos, agenda, datas e widgets) ficam em `~/Library/Application Support/notchd/dados.json`.
+- **Versões novas.** Uma vez por dia o app pergunta ao GitHub (`api.github.com`) qual é a última versão publicada deste repositório. Não envia nada além do pedido e não baixa nem instala nada: só avisa na ilha e põe um item no menu que abre a página. Dá para desligar no menu, em **Avisar de versões novas**.
 - **Calendário.**
   - Só é usado se você clicar em **Conectar** nos ajustes da Agenda. Aí o macOS pergunta uma vez se o notchd pode acessar o Calendário.
   - O app lê os eventos de hoje pelo EventKit, o mesmo que o app Calendário usa. A sincronização com o Google, o iCloud e outros fica com o próprio macOS: o notchd não faz login em nenhuma conta.
@@ -124,6 +126,7 @@ O código está em `notchd/`:
 | `CalendarSource.swift` | Eventos de hoje do Calendário do Mac (EventKit) |
 | `ClaudeMonitor.swift`, `ClaudeHook.swift` | Limite de uso e atividade do Claude Code, e o hook de permissão |
 | `Mascots.swift` | O bichinho em pixel art e o confete |
+| `Updates.swift` | Aviso de versão nova, consultando as Releases do GitHub |
 | `Demo.swift` | Modo de demonstração (`--demo`), para gravar vídeos |
 | `EditorView.swift`, `Scrub.swift` | Janela de edição e os campos que mudam rolando |
 | `RoutineStore.swift`, `Models.swift` | Dados, rotina do dia e avisos |
@@ -137,9 +140,20 @@ Opções úteis para testar, rodando o executável em `notchd.app/Contents/MacOS
 | `--demo-alert claude` | Passa o bichinho por todos os humores |
 | `--demo-alert confetti` | Mostra o aviso de dia completo |
 | `--dump-editor arquivo.png geral` | Salva a janela do editor; também aceita `galeria`, `tipo:agenda` ou `vaga:0` |
+| `--update-check` | Consulta a última Release no GitHub e mostra no terminal se é mais nova que a instalada |
 | `--claude-print` | Mostra no terminal o limite e a atividade lidos do Claude |
 
 Com `--dump-editor`, a variável `NOTCH_EDITOR_HEIGHT=1000` deixa a janela mais alta, para caber tudo na imagem.
+
+### Publicar uma versão
+
+O aviso de versão nova olha as Releases do GitHub, não os commits. Para a galera ser avisada:
+
+1. Suba o `MARKETING_VERSION` do projeto (por exemplo, de `1.0` para `1.1`) e faça o commit.
+2. Crie a tag com o mesmo número e um `v` na frente, e envie: `git tag v1.1 && git push origin v1.1`.
+3. No GitHub, publique uma Release a partir dessa tag, com as novidades no texto.
+
+Rascunhos e pré-lançamentos não avisam ninguém.
 
 ## Aviso
 
