@@ -53,6 +53,8 @@ final class ClaudeMonitor: ObservableObject, @unchecked Sendable {
     func refreshUsage(force: Bool = false) {
         guard usesAccount, !isPreview, !fetching else { return }
         guard force || Date().timeIntervalSince(lastFetch) > 60 else { return }
+        // Depois de um "Negar", não pergunta de novo sozinho: só quando você clica no widget.
+        guard force || usage != .denied else { return }
         fetching = true
         lastFetch = Date()
         queue.async { [weak self] in
@@ -186,11 +188,8 @@ final class ClaudeMonitor: ObservableObject, @unchecked Sendable {
         token = (access, expires)
         var saved = false
         if let updated = try? JSONSerialization.data(withJSONObject: root) {
+            // Uma gravação só e sem ler de volta: cada acesso ao item pode virar um pedido de senha.
             saved = Self.save(updated, account: credential.account, service: Self.keychainService)
-                || Self.save(updated, account: credential.account, service: Self.keychainService)
-            if saved, case .success(let check) = Self.readCredential(service: Self.keychainService) {
-                saved = check.access == access
-            }
         }
         NSLog("notchd: login do Claude renovado; gravado no Keychain: \(saved)")
         DispatchQueue.main.async { self.renewalNotSaved = !saved }
