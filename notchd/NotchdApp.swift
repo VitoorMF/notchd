@@ -87,6 +87,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             window.isReleasedWhenClosed = false
             window.contentView = NSHostingView(rootView: EditorView(store: store))
             window.center()
+            // Na demonstração o fundo cobre a tela: o editor precisa ficar acima dele.
+            if Demo.isOn { window.level = Demo.editorLevel }
             editorWindow = window
         }
         // O app não tem ícone no Dock; precisa se ativar para a janela receber o teclado.
@@ -98,6 +100,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate(ignoringOtherApps: true)
         editorWindow?.makeKeyAndOrderFront(nil)
     }
+
+    /// Só para a demonstração: onde a janela do editor está (se aberta) e como fechá-la.
+    var editorFrame: NSRect? { editorWindow?.isVisible == true ? editorWindow?.frame : nil }
+    func closeEditor() { editorWindow?.close() }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Modo de verificação: renderiza os três estados da ilha em PNG e sai.
@@ -182,8 +188,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(.accessory)
         Self.shared = self
 
-        LegacyMigration.run()
-        store = RoutineStore()
+        if Demo.isOn {
+            store = Demo.makeStore()
+        } else {
+            LegacyMigration.run()
+            store = RoutineStore()
+        }
         store.onAlert = { [weak self] alert in self?.island.present(alert) }
         island.onEdit = { [weak self] in self?.openEditor() }
 
@@ -195,6 +205,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel.contentView = host
 
         placePanel()
+        if Demo.isOn, let screen { Demo.showBackdrop(on: screen, store: store, island: island) }
         panel.orderFrontRegardless()
 
         // A altura expandida acompanha o tipo de dia (útil / fim de semana).

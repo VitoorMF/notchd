@@ -78,6 +78,21 @@ final class SpotifyMonitor: ObservableObject {
         positionDate = Date()
         self.artwork = artwork
     }
+
+    /// Demonstração: põe uma faixa de mentira tocando, sem falar com o Spotify.
+    /// Com `announced`, aparece na ilha fechada como numa troca de música de verdade.
+    func previewChange(to track: Track, artwork: NSImage?, position: Double = 0, announced: Bool) {
+        previewMode = true
+        enabled = true
+        status = .loaded
+        self.track = track
+        isPlaying = true
+        self.position = position
+        positionDate = Date()
+        self.artwork = artwork
+        if announced { announce() } else { announcing = false }
+    }
+
     private var observers: [NSObjectProtocol] = []
     private var artworkFor: URL?
 
@@ -218,6 +233,7 @@ final class SpotifyMonitor: ObservableObject {
     }
 
     private func send(_ command: String) {
+        guard !previewMode else { return }
         guard Self.isRunning else { openApp(); return }
         let source = "tell application \"Spotify\" to \(command)"
         queue.async {

@@ -6,7 +6,7 @@ Transforma o notch do MacBook numa ilha com widgets. Passe o mouse no notch e el
 
 App nativo para macOS, feito em SwiftUI. É um projeto pessoal, de código aberto e grátis.
 
-![Ilha aberta com os widgets de hoje, hábitos e agenda](docs/ilha-aberta.png)
+![O notchd em uso: a ilha abre, hábitos marcados, pomodoro, troca de música e o bichinho do Claude](docs/demo.gif)
 
 > *In English:* a SwiftUI app that turns the MacBook notch into a hover-to-expand island with widgets (habits, schedule with macOS Calendar events, pomodoro, Spotify, Claude usage limits). A pixel-art buddy hangs from the notch while Claude Code is working and pokes you when it's done. The UI is in Brazilian Portuguese. Build instructions are below.
 
@@ -45,6 +45,10 @@ App nativo para macOS, feito em SwiftUI. É um projeto pessoal, de código abert
 
   Quando o Claude termina, ele te cutuca, e levanta a mão quando o Claude faz uma pergunta ou pede permissão. Também dá para deixar o bichinho aparecer só nesses avisos.
 - **Avisos.** A ilha avisa quando começa um bloco ou evento da agenda, quando você completa o dia e quando o Claude termina a vez, espera por você ou se aproxima do limite.
+
+![Personalizando: tirar widgets da ilha e pôr outros pelo editor](docs/personalizar.gif)
+
+![Ilha aberta com os widgets de hoje, hábitos e agenda](docs/ilha-aberta.png)
 
 ![Widgets: semana, pomodoro, limite do Claude e contagem](docs/widgets.png)
 
@@ -120,6 +124,7 @@ O código está em `notchd/`:
 | `CalendarSource.swift` | Eventos de hoje do Calendário do Mac (EventKit) |
 | `ClaudeMonitor.swift`, `ClaudeHook.swift` | Limite de uso e atividade do Claude Code, e o hook de permissão |
 | `Mascots.swift` | O bichinho em pixel art e o confete |
+| `Demo.swift` | Modo de demonstração (`--demo`), para gravar vídeos |
 | `EditorView.swift`, `Scrub.swift` | Janela de edição e os campos que mudam rolando |
 | `RoutineStore.swift`, `Models.swift` | Dados, rotina do dia e avisos |
 
@@ -128,6 +133,7 @@ Opções úteis para testar, rodando o executável em `notchd.app/Contents/MacOS
 | Opção | O que faz |
 |---|---|
 | `--snapshot arquivo.png` | Desenha os estados da ilha e dos widgets numa imagem e sai |
+| `--demo` | Modo de gravação: dados de exemplo e um fundo que cobre a tela. Espaço roda um passeio automático, as teclas 1 a 5 mudam o bichinho e Esc sai |
 | `--demo-alert claude` | Passa o bichinho por todos os humores |
 | `--demo-alert confetti` | Mostra o aviso de dia completo |
 | `--dump-editor arquivo.png geral` | Salva a janela do editor; também aceita `galeria`, `tipo:agenda` ou `vaga:0` |

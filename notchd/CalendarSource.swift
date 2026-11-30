@@ -28,6 +28,8 @@ final class CalendarSource: ObservableObject {
     private let store = EKEventStore()
     private var observer: NSObjectProtocol?
     private var day = Date()
+    /// Demonstração: não mostra agendas nem eventos de verdade.
+    var muted = false { didSet { reload() } }
 
     var enabled: Bool {
         get { UserDefaults.standard.bool(forKey: Self.enabledKey) }
@@ -70,7 +72,7 @@ final class CalendarSource: ObservableObject {
         if let date { day = date }
         let newAccess = Self.currentAccess()
         if newAccess != access { access = newAccess }
-        guard access == .granted else {
+        guard access == .granted, !muted else {
             if !events.isEmpty { events = [] }
             if !calendars.isEmpty { calendars = [] }
             return
