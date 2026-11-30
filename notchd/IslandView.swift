@@ -855,7 +855,7 @@ struct AgendaWidget: View {
             Spacer(minLength: 0)
 
             WidgetTitle(text: "AGORA", tint: .aqua)
-            blockLine(time: store.currentBlock?.time, title: store.currentBlock?.title ?? "Antes do 1º bloco", size: 14, opacity: 1)
+            blockLine(time: store.currentBlock?.time, title: store.currentTitle, size: 14, opacity: 1)
             if let fraction = store.currentBlockFraction {
                 ThinBar(fraction: fraction, tint: .aqua, height: 3)
                     .padding(.top, 6)
@@ -899,9 +899,9 @@ struct AgendaWidget: View {
     }
 
     private func color(for block: ScheduleBlock) -> Color {
-        guard let current = store.currentBlock else { return .white.opacity(0.12) }
-        if block.id == current.id { return .aqua }
-        return block.minutes < current.minutes ? .aqua.opacity(0.35) : .white.opacity(0.12)
+        if block.id == store.currentBlock?.id { return .aqua }
+        let next = store.nextBlock?.minutes ?? 24 * 60
+        return block.minutes < next ? .aqua.opacity(0.35) : .white.opacity(0.12)
     }
 }
 

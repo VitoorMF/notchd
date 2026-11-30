@@ -132,7 +132,7 @@ struct ClockWidget: View {
                 .contentTransition(.numericText())
                 .minimumScaleFactor(0.7)
                 .lineLimit(1)
-            Text(store.currentBlock?.title ?? "Antes do 1º bloco")
+            Text(store.currentTitle)
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(Color.aqua)
                 .lineLimit(1)

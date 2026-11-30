@@ -94,29 +94,25 @@ struct EditorView: View {
                           onSelect: { config in focus = selectedID == config.id ? nil : .widget(config.id) },
                           onDeselect: { focus = nil })
                 .zIndex(1)
-            ScrollView {
-                Group {
-                    if let current {
-                        WidgetDetail(focus: current, data: data, widgets: widgets) { focus = $0 }
-                            .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 10)), removal: .opacity))
-                    } else {
-                        WidgetsEditor(widgets: widgets, draggingKind: $draggingKind) { focus = $0 }
-                            .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 10)), removal: .opacity))
-                    }
+            ZStack(alignment: .bottom) {
+                WidgetTray(store: store, widgets: widgets, draggingKind: $draggingKind) { focus = $0 }
+                    .frame(maxHeight: .infinity, alignment: .top)
+                if let current {
+                    SettingsSheet {
+                        WidgetDetail(store: store, focus: current, data: data, widgets: widgets) { focus = $0 }
+                            .id(current)
+                    } onClose: { focus = nil }
+                    .transition(.move(edge: .bottom))
+                    .zIndex(1)
                 }
-                .id(current)
-                .frame(maxWidth: 620)
-                .padding(.horizontal, 24)
-                .padding(.top, 16)
-                .padding(.bottom, 24)
-                .frame(maxWidth: .infinity)
             }
+            .clipped()
         }
-        .frame(minWidth: 740, minHeight: 640)
+        .frame(minWidth: 740, minHeight: 500)
         .background(Self.background)
         // Esc volta para a galeria.
         .background(Button("") { focus = nil }.keyboardShortcut(.cancelAction).opacity(0))
-        .animation(.spring(duration: 0.3, bounce: 0.12), value: current)
+        .animation(.spring(duration: 0.38, bounce: 0.14), value: current)
         .ignoresSafeArea(.container, edges: .top)
         .preferredColorScheme(.dark)
         .tint(.aqua)
@@ -126,6 +122,7 @@ struct EditorView: View {
 // MARK: - Ajustes de um widget
 
 private struct WidgetDetail: View {
+    @ObservedObject var store: RoutineStore
     let focus: EditorFocus
     @Binding var data: AppData
     @Binding var widgets: [WidgetConfig]
@@ -160,19 +157,29 @@ private struct WidgetDetail: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Button { open(nil) } label: {
-                HStack(spacing: 4) {
-                    Image(systemName: "chevron.left").font(.system(size: 10, weight: .bold))
-                    Text("Widgets").font(.system(size: 12, weight: .semibold, design: .rounded))
-                }
-                .foregroundStyle(.white.opacity(0.55))
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .help("Voltar para a galeria (Esc)")
-
             header
-            content
+            if let kind {
+                // O widget de verdade à esquerda, mudando ao vivo; o editor dele à direita.
+                HStack(alignment: .top, spacing: 22) {
+                    WidgetPreviewTile(config: config?.wrappedValue ?? WidgetConfig(kind), store: store, caption: caption(kind))
+                    VStack(alignment: .leading, spacing: 12) { content }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            } else {
+                content
+                restoreSection
+            }
+        }
+    }
+
+    private func caption(_ kind: WidgetKind) -> String? {
+        switch kind {
+        case .agenda: return "A linha coral é agora. Entre um bloco e outro, o widget mostra Livre."
+        case .today: return "Hoje, o evento e o período na mesma régua."
+        case .pomodoro, .countdown: return config == nil ? nil : "Mudou aqui, muda no widget."
+        case .note: return config == nil ? nil : "Escreve aqui, aparece na ilha."
+        case .habits, .week: return "Clique num hábito na ilha para marcar o dia."
+        default: return nil
         }
     }
 
@@ -202,6 +209,31 @@ private struct WidgetDetail: View {
                 }
             }
         }
+        // Espaço para o X de fechar a folha.
+        .padding(.trailing, 30)
+    }
+
+    @State private var confirmRestore = false
+
+    /// No Geral: voltar a ilha para os widgets padrão (pede confirmação).
+    private var restoreSection: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            GroupHeader(title: "Ilha", symbol: "rectangle.3.group.fill", tint: .white.opacity(0.6))
+            SettingsGroup {
+                SettingsRow(label: "Voltar aos widgets padrão") {
+                    Button("Restaurar…") { confirmRestore = true }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 12, weight: .semibold, design: .rounded))
+                        .foregroundStyle(Color.coral)
+                }
+            }
+        }
+        .confirmationDialog("Voltar a ilha para os widgets padrão?", isPresented: $confirmRestore) {
+            Button("Restaurar", role: .destructive) { widgets = WidgetConfig.defaultLayout }
+            Button("Cancelar", role: .cancel) {}
+        } message: {
+            Text("Os widgets de agora saem da ilha. Hábitos, agenda e datas continuam como estão.")
+        }
     }
 
     @ViewBuilder private var content: some View {
@@ -214,7 +246,7 @@ private struct WidgetDetail: View {
             HabitsEditor(weekday: $data.weekdayHabits, weekend: $data.weekendHabits)
             if kind == .week { Hint(text: "A Semana mostra estes mesmos hábitos, dos últimos 7 dias.") }
         case .agenda:
-            ScheduleEditor(weekday: $data.weekdaySchedule, weekend: $data.weekendSchedule)
+            ScheduleEditor(weekday: $data.weekdaySchedule, weekend: $data.weekendSchedule, calendar: store.calendar)
         case .claude:
             DatesEditor(data: $data, parts: [.alerts])
         case .clock:
@@ -228,6 +260,35 @@ private struct WidgetDetail: View {
                 Hint(text: "Cada \(kind?.label ?? "") tem os próprios ajustes: ponha na ilha e clique nele lá em cima para ajustar.")
             }
         }
+    }
+}
+
+/// O widget no tamanho da ilha, ao vivo, ao lado do editor.
+private struct WidgetPreviewTile: View {
+    let config: WidgetConfig
+    @ObservedObject var store: RoutineStore
+    let caption: String?
+
+    static let height: CGFloat = 168
+
+    var body: some View {
+        let width = WidgetLayout.preferredWidth(config.type)
+        VStack(alignment: .leading, spacing: 10) {
+            WidgetView(config: config, store: store)
+                .frame(width: width, height: Self.height)
+                .allowsHitTesting(false)
+                .padding(8)
+                .background(Color.black, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Color.white.opacity(0.06)))
+            if let caption {
+                Text(caption)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.white.opacity(0.42))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 4)
+            }
+        }
+        .frame(width: width + 16)
     }
 }
 
@@ -396,6 +457,15 @@ private struct IslandPreview: View {
                     }
                 ))
         }
+        .overlay(alignment: .top) {
+            // Convite discreto: cabe mais um. Some com a ilha cheia ou durante o arraste
+            // (aí a própria ilha mostra o vão).
+            if !isFull && draggingKind == nil {
+                AddSlotHint()
+                    .offset(x: (size.width / 2 + flare) * scale + 26, y: (top + bottom) / 2 - 15)
+                    .transition(.opacity.combined(with: .scale(scale: 0.8)))
+            }
+        }
         .frame(height: size.height * scale + 18)
         .animation(.spring(duration: 0.4, bounce: 0.15), value: size)
         .animation(.spring(duration: 0.25, bounce: 0.2), value: active)
@@ -433,6 +503,25 @@ private struct IslandPreview: View {
             }
         }
         return isFull ? .replace(shown.count - 1) : .insert(shown.count)
+    }
+}
+
+/// "+" tracejado ao lado da ilha: ainda cabe um widget, é só arrastar da bandeja.
+private struct AddSlotHint: View {
+    @State private var hovering = false
+
+    var body: some View {
+        Image(systemName: "plus")
+            .font(.system(size: 12, weight: .bold))
+            .foregroundStyle(hovering ? Color.aqua : .white.opacity(0.35))
+            .frame(width: 30, height: 30)
+            .background(
+                Circle().strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
+                    .foregroundStyle(hovering ? Color.aqua : .white.opacity(0.25))
+            )
+            .contentShape(Circle())
+            .onHover { hovering = $0 }
+            .help("Cabe mais um widget: arraste um da bandeja para a ilha")
     }
 }
 
@@ -594,49 +683,186 @@ private struct ReorderDelegate<Item: Identifiable>: DropDelegate where Item.ID =
 
 // MARK: - Widgets
 
-private struct WidgetsEditor: View {
+/// Bandeja embaixo da prévia: cada widget em miniatura, ao vivo, para arrastar para a ilha.
+/// Os que já estão na ilha (e só podem ter um) ficam apagados; clicar abre os ajustes.
+private struct WidgetTray: View {
+    @ObservedObject var store: RoutineStore
     @Binding var widgets: [WidgetConfig]
     @Binding var draggingKind: WidgetKind?
     let open: (EditorFocus) -> Void
 
     private var isFull: Bool { widgets.count >= WidgetLayout.maxCount }
 
-    /// Tipos que ainda podem entrar na ilha.
-    private var available: [WidgetKind] {
-        WidgetKind.allCases.filter { kind in kind.allowsMany || !widgets.contains { $0.type == kind } }
-    }
-
     var body: some View {
-        VStack(alignment: .leading, spacing: 22) {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    SectionTitle(text: "Adicionar", detail: "\(widgets.count)/\(WidgetLayout.maxCount) na ilha")
-                    Spacer()
-                    Button("Restaurar padrão") { widgets = WidgetConfig.defaultLayout }
-                        .buttonStyle(.plain)
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.5))
-                    PillButton(title: "Geral", symbol: "gearshape.fill", tint: .white.opacity(0.8)) { open(.general) }
-                        .help("Datas, avisos e ilha fechada")
-                        .padding(.leading, 6)
-                }
-                if isFull {
-                    Hint(text: "A ilha está cheia: solte um card em cima de um widget para trocar, ou arraste um widget da ilha para baixo para abrir espaço.")
-                }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), spacing: 8)], spacing: 8) {
-                    ForEach(available) { kind in
-                        GalleryCard(kind: kind, isFull: isFull, onDragStart: { draggingKind = kind })
-                            .onTapGesture { open(.kind(kind)) }
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Widgets")
+                    .font(.system(size: 13, weight: .bold, design: .rounded))
+                Text(isFull ? "Ilha cheia: solte em cima de um widget para trocar" : "Arraste para a ilha · clique para ajustar")
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(.white.opacity(0.4))
+                Spacer()
+                PillButton(title: "Geral", symbol: "gearshape.fill", tint: .white.opacity(0.8)) { open(.general) }
+                    .help("Datas, avisos, ilha fechada e restaurar")
+            }
+            .padding(.horizontal, 24)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: 14) {
+                    // Os que ainda podem entrar vêm primeiro; os que já estão na ilha, no fim.
+                    let isUsed = { (kind: WidgetKind) in !kind.allowsMany && widgets.contains { $0.type == kind } }
+                    ForEach(WidgetKind.allCases.filter { !isUsed($0) } + WidgetKind.allCases.filter(isUsed)) { kind in
+                        let placed = widgets.first { $0.type == kind }
+                        let used = placed != nil && !kind.allowsMany
+                        TrayItem(kind: kind, store: store, used: used, isFull: isFull,
+                                 onDragStart: { draggingKind = kind },
+                                 onOpen: { open(placed.map { .widget($0.id) } ?? .kind(kind)) })
                     }
                 }
-                Hint(text: "Clique num widget da ilha ou num card para ver os ajustes. Arraste um card para a ilha: no vão entre dois widgets ele entra ali; em cima de um widget, troca por ele. Na ilha, arraste para os lados para mudar a ordem, ou para baixo para tirar.")
+                .padding(.horizontal, 24)
+                .padding(.vertical, 6)
             }
         }
+        .padding(.top, 14)
         .animation(.spring(duration: 0.35, bounce: 0.15), value: widgets.map(\.id))
         .onReceive(DragReset.tick) { _ in
             // Arraste cancelado (soltou fora da ilha): limpa o estado.
             if draggingKind != nil, NSEvent.pressedMouseButtons == 0 { draggingKind = nil }
         }
+    }
+}
+
+/// Um widget de verdade, reduzido, com o nome embaixo.
+private struct TrayItem: View {
+    let kind: WidgetKind
+    @ObservedObject var store: RoutineStore
+    let used: Bool
+    let isFull: Bool
+    let onDragStart: () -> Void
+    let onOpen: () -> Void
+    @State private var hovering = false
+    @State private var pointer: CGPoint = .zero
+    @State private var size: CGSize = .zero
+
+    static let scale: CGFloat = 0.74
+    static let tileHeight: CGFloat = 168
+
+    var body: some View {
+        let width = WidgetLayout.preferredWidth(kind)
+        VStack(spacing: 7) {
+            WidgetView(config: WidgetConfig(kind), store: store)
+                .frame(width: width, height: Self.tileHeight)
+                .background(Color.black, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .allowsHitTesting(false)
+                .scaleEffect(Self.scale, anchor: .topLeading)
+                .frame(width: width * Self.scale, height: Self.tileHeight * Self.scale, alignment: .topLeading)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 22 * Self.scale, style: .continuous)
+                        .strokeBorder(Color.aqua.opacity(hovering && !used ? 0.9 : 0), lineWidth: 1.5)
+                )
+                .overlay(alignment: .topTrailing) {
+                    if used {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.system(size: 14))
+                            .foregroundStyle(Color.aqua, Color.black)
+                            .offset(x: 5, y: -5)
+                    }
+                }
+                .scaleEffect(hovering && !used ? 1.04 : 1)
+            Text(kind.label)
+                .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                .foregroundStyle(.white.opacity(hovering ? 0.9 : 0.55))
+        }
+        .opacity(used ? 0.4 : 1)
+        .contentShape(Rectangle())
+        .onHover { inside in withAnimation(.easeOut(duration: 0.15)) { hovering = inside } }
+        .onContinuousHover { phase in
+            if case .active(let point) = phase { pointer = point }
+        }
+        .background(GeometryReader { proxy in
+            Color.clear.onAppear { size = proxy.size }.onChange(of: proxy.size) { _, new in size = new }
+        })
+        .onTapGesture(perform: onOpen)
+        .modifier(TrayDrag(enabled: !used, kind: kind, pointer: pointer, size: size, onDragStart: onDragStart))
+        .help(used ? "Já está na ilha · clique para ajustar"
+              : isFull ? "Arraste para cima de um widget da ilha para trocar" : "Arraste para a ilha · clique para ajustar")
+    }
+}
+
+/// Arrasto da miniatura (só se ela ainda pode entrar), com a pílula sob o cursor.
+private struct TrayDrag: ViewModifier {
+    let enabled: Bool
+    let kind: WidgetKind
+    let pointer: CGPoint
+    let size: CGSize
+    let onDragStart: () -> Void
+
+    /// Folga em volta da miniatura: a pílula cabe mesmo pegando na borda.
+    private static let pad: CGFloat = 220
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content.onDrag {
+                onDragStart()
+                return NSItemProvider(object: "kind:\(kind.rawValue)" as NSString)
+            } preview: {
+                // O macOS centraliza a imagem do arrasto na view de origem. Com a imagem do
+                // tamanho da miniatura mais a mesma folga dos quatro lados, o centro bate e a
+                // pílula, desenhada no ponto onde o mouse pegou, fica sob o ponteiro.
+                ZStack(alignment: .topLeading) {
+                    Color.clear
+                    DragChip(kind: kind)
+                        .fixedSize()
+                        .offset(x: pointer.x + Self.pad - 22, y: pointer.y + Self.pad - 22)
+                }
+                .frame(width: size.width + 2 * Self.pad, height: size.height + 2 * Self.pad, alignment: .topLeading)
+            }
+        } else {
+            content
+        }
+    }
+}
+
+/// Painel que sobe por cima da bandeja com os ajustes; a ilha continua à vista em cima.
+private struct SettingsSheet<Content: View>: View {
+    @ViewBuilder let content: Content
+    let onClose: () -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Capsule()
+                .fill(Color.white.opacity(0.2))
+                .frame(width: 36, height: 4)
+                .padding(.top, 8)
+            ScrollView {
+                content
+                    .frame(maxWidth: 720)
+                    .padding(.horizontal, 24)
+                    .padding(.top, 6)
+                    .padding(.bottom, 24)
+                    .frame(maxWidth: .infinity)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(
+            UnevenRoundedRectangle(topLeadingRadius: 18, topTrailingRadius: 18, style: .continuous)
+                .fill(Color(white: 0.135))
+                .shadow(color: .black.opacity(0.45), radius: 18, y: -4)
+        )
+        .overlay(alignment: .topTrailing) {
+            Button(action: onClose) {
+                Image(systemName: "xmark")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(.white.opacity(0.6))
+                    .frame(width: 24, height: 24)
+                    .background(Color.white.opacity(0.08), in: Circle())
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .help("Fechar (Esc)")
+            .padding(12)
+        }
+        .padding(.top, 6)
     }
 }
 
@@ -665,63 +891,145 @@ private struct DragChip: View {
 
 /// Espaço tracejado para soltar um widget novo.
 
-/// Ajustes de um widget configurável: cabeçalho pequeno e os campos numa linha.
+/// Ajustes de um widget configurável, cada um do seu jeito.
 private struct WidgetSettings: View {
     @Binding var widget: WidgetConfig
 
     var body: some View {
         switch widget.type {
         case .note:
-            SettingsGroup {
-                SettingsRow(label: "Título") {
-                    InlineField(placeholder: "Nota", text: optional($widget.title), alignment: .trailing).frame(width: 240)
-                }
-                RowDivider()
+            VStack(alignment: .leading, spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Texto").font(.system(size: 13))
+                    InlineField(placeholder: "Nota", text: optional($widget.title),
+                                font: .system(size: 15, weight: .semibold, design: .rounded))
                     TextField("Escreva aqui", text: optional($widget.text), axis: .vertical)
                         .textFieldStyle(.plain)
-                        .font(.system(size: 13))
-                        .lineLimit(3...6)
-                        .padding(8)
-                        .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .font(.system(size: 13.5))
+                        .lineLimit(5...9)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 4)
                 }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
-                RowDivider()
-                SettingsRow(label: "Cor") { TintDots(tint: $widget.tint) }
+                .padding(10)
+                .background(Color.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(tint.opacity(0.35)))
+                colorRow
             }
         case .countdown:
-            VStack(alignment: .leading, spacing: 7) {
-                SettingsGroup {
-                    SettingsRow(label: "Nome") {
-                        InlineField(placeholder: "Ex.: Viagem", text: optional($widget.title), alignment: .trailing).frame(width: 240)
+            VStack(alignment: .leading, spacing: 12) {
+                InlineField(placeholder: "Nome (ex.: Viagem)", text: optional($widget.title),
+                            font: .system(size: 15, weight: .semibold, design: .rounded))
+                HStack(spacing: 14) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(daysText.number)
+                            .font(.system(size: 40, weight: .semibold, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundStyle(tint)
+                            .contentTransition(.numericText())
+                        Text(daysText.label).font(.system(size: 12)).foregroundStyle(.white.opacity(0.5))
                     }
-                    RowDivider()
-                    SettingsRow(label: "Data") {
+                    Spacer()
+                    VStack(alignment: .trailing, spacing: 8) {
                         DateField(key: Binding(get: { widget.date ?? Day.key(Date()) }, set: { widget.date = $0 }))
+                        HStack(spacing: 6) {
+                            quick("+1 sem", days: 7)
+                            quick("+1 mês", days: 30)
+                        }
                     }
-                    RowDivider()
-                    SettingsRow(label: "Cor") { TintDots(tint: $widget.tint) }
                 }
-                if let date = widget.date.flatMap(Day.date) {
-                    let days = Day.days(from: Date(), to: date)
-                    Hint(text: days > 0 ? "Faltam \(plural(days, "dia", "dias"))." : days == 0 ? "É hoje!" : "Já passou há \(plural(-days, "dia", "dias")).")
-                        .padding(.leading, 4)
-                }
+                .padding(14)
+                .background(Color.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .animation(.snappy(duration: 0.2), value: widget.date)
+                colorRow
             }
         default:
-            VStack(alignment: .leading, spacing: 7) {
-                SettingsGroup {
-                    SettingsRow(label: "Foco") { MinuteStepper(value: $widget.focusMinutes, fallback: 25) }
-                    RowDivider()
-                    SettingsRow(label: "Pausa") { MinuteStepper(value: $widget.breakMinutes, fallback: 5) }
-                    RowDivider()
-                    SettingsRow(label: "Pausa longa") { MinuteStepper(value: $widget.longBreakMinutes, fallback: 15) }
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 10) {
+                    MinuteRoll(title: "Foco", value: $widget.focusMinutes, fallback: 25, tint: .coral)
+                    MinuteRoll(title: "Pausa", value: $widget.breakMinutes, fallback: 5, tint: .aqua)
+                    MinuteRoll(title: "Pausa longa", value: $widget.longBreakMinutes, fallback: 15, tint: .aqua)
                 }
-                Hint(text: "A pausa longa vem a cada 4 focos.").padding(.leading, 4)
+                Hint(text: "Role ou arraste os números para cima e para baixo. A pausa longa vem a cada 4 focos.")
+                    .padding(.leading, 4)
             }
         }
+    }
+
+    private var tint: Color { widget.color }
+
+    private var colorRow: some View {
+        HStack(spacing: 10) {
+            Text("Cor").font(.system(size: 12)).foregroundStyle(.white.opacity(0.5))
+            TintDots(tint: $widget.tint)
+        }
+        .padding(.leading, 4)
+    }
+
+    private var daysText: (number: String, label: String) {
+        guard let date = widget.date.flatMap(Day.date) else { return ("–", "escolha uma data") }
+        let days = Day.days(from: Date(), to: date)
+        if days == 0 { return ("Hoje", Day.dayMonth(date)) }
+        return days > 0 ? ("\(days)", "\(days == 1 ? "dia" : "dias") até \(Day.dayMonth(date))")
+                        : ("\(-days)", "\(days == -1 ? "dia" : "dias") desde \(Day.dayMonth(date))")
+    }
+
+    private func quick(_ title: String, days: Int) -> some View {
+        Button {
+            let base = widget.date.flatMap(Day.date) ?? Date()
+            widget.date = Day.key(Day.calendar.date(byAdding: .day, value: days, to: base) ?? base)
+        } label: {
+            Text(title)
+                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                .foregroundStyle(.white.opacity(0.7))
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(Color.white.opacity(0.08), in: Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// Número grande que muda rolando ou arrastando, com o vizinho de cima e o de baixo à vista.
+private struct MinuteRoll: View {
+    let title: String
+    @Binding var value: Int?
+    let fallback: Int
+    let tint: Color
+    @State private var hovering = false
+
+    private static func up(_ v: Int) -> Int { min(180, v + (v >= 10 ? 5 : 1)) }
+    private static func down(_ v: Int) -> Int { max(1, v - (v > 10 ? 5 : 1)) }
+
+    var body: some View {
+        let current = value ?? fallback
+        VStack(spacing: 1) {
+            Text(current < 180 ? "\(Self.up(current))" : " ")
+                .font(.system(size: 13, weight: .medium, design: .rounded))
+                .foregroundStyle(.white.opacity(hovering ? 0.35 : 0.18))
+            Text("\(current)")
+                .font(.system(size: 36, weight: .semibold, design: .rounded))
+                .foregroundStyle(hovering ? tint : .white)
+                .contentTransition(.numericText())
+            Text(current > 1 ? "\(Self.down(current))" : " ")
+                .font(.system(size: 13, weight: .medium, design: .rounded))
+                .foregroundStyle(.white.opacity(hovering ? 0.35 : 0.18))
+            Text("\(title) · min")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(.white.opacity(0.5))
+                .padding(.top, 6)
+        }
+        .monospacedDigit()
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 12)
+        .background(Color.white.opacity(hovering ? 0.07 : 0.045), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(tint.opacity(hovering ? 0.5 : 0.08)))
+        .contentShape(Rectangle())
+        .onHover { hovering = $0 }
+        .scrubbable { d, fine in
+            let v = value ?? fallback
+            value = fine ? min(180, max(1, v + d)) : d > 0 ? Self.up(v) : Self.down(v)
+        }
+        .help("Role ou arraste para cima e para baixo · ⌥ de 1 em 1")
+        .animation(.snappy(duration: 0.18), value: current)
     }
 }
 
@@ -789,88 +1097,6 @@ private struct TintDots: View {
                 .buttonStyle(.plain)
                 .help(option.name)
             }
-        }
-    }
-}
-
-/// Card da galeria: clicar abre os ajustes; arrastar (de qualquer ponto) leva para a ilha.
-private struct GalleryCard: View {
-    let kind: WidgetKind
-    let isFull: Bool
-    let onDragStart: () -> Void
-    @State private var hovering = false
-    /// Onde o cursor está no card, e o tamanho dele: o macOS alinha a imagem do arrasto
-    /// ao canto do card, então a pílula é desenhada no ponto onde o card foi pego.
-    @State private var pointer: CGPoint = .zero
-    @State private var size: CGSize = .zero
-
-    var body: some View {
-        HStack(spacing: 10) {
-            Badge(symbol: kind.icon, tint: kind.iconTint ?? .aqua)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(kind.label)
-                    .font(.system(size: 13, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.white)
-                Text(kind.summary)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.white.opacity(0.5))
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
-            }
-            Spacer(minLength: 4)
-            DragHandle(active: hovering)
-                .help(isFull ? "Arraste para cima de um widget da ilha para trocar" : "Arraste para a ilha")
-        }
-        .padding(10)
-        .frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
-        .background(Color.white.opacity(hovering ? 0.09 : 0.045), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .contentShape(Rectangle())
-        .onHover { hovering = $0 }
-        .onContinuousHover { phase in
-            if case .active(let point) = phase { pointer = point }
-        }
-        .background(GeometryReader { proxy in
-            Color.clear.onAppear { size = proxy.size }.onChange(of: proxy.size) { _, new in size = new }
-        })
-        // O card todo arrasta; a mãozinha de arrastar só aparece sobre a alça.
-        .onDrag {
-            onDragStart()
-            return NSItemProvider(object: "kind:\(kind.rawValue)" as NSString)
-        } preview: {
-            // Ícone da pílula logo sob o cursor, onde quer que o card tenha sido pego.
-            ZStack(alignment: .topLeading) {
-                Color.clear
-                DragChip(kind: kind)
-                    .fixedSize()
-                    .offset(x: pointer.x - 22, y: pointer.y - 22)
-            }
-            .frame(width: size.width + 240, height: max(size.height, pointer.y + 30), alignment: .topLeading)
-        }
-        .help("Clique para ver os ajustes ou arraste para a ilha")
-    }
-}
-
-/// Alça de seis pontos: indica que o card arrasta; só sobre ela o cursor vira a mãozinha.
-private struct DragHandle: View {
-    let active: Bool
-    @State private var hovering = false
-
-    var body: some View {
-        Grid(horizontalSpacing: 3.5, verticalSpacing: 3.5) {
-            ForEach(0..<3, id: \.self) { _ in
-                GridRow {
-                    Circle().frame(width: 3.5, height: 3.5)
-                    Circle().frame(width: 3.5, height: 3.5)
-                }
-            }
-        }
-        .foregroundStyle(hovering ? Color.aqua : .white.opacity(active ? 0.55 : 0.3))
-        .frame(width: 28, height: 36)
-        .background(Color.white.opacity(hovering ? 0.08 : 0), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-        .contentShape(Rectangle())
-        .onHover { inside in
-            withAnimation(.easeOut(duration: 0.12)) { hovering = inside }
-            if inside { NSCursor.openHand.push() } else { NSCursor.pop() }
         }
     }
 }
@@ -1167,6 +1393,7 @@ private struct IconPicker: View {
 private struct ScheduleEditor: View {
     @Binding var weekday: [ScheduleBlock]
     @Binding var weekend: [ScheduleBlock]
+    @ObservedObject var calendar: CalendarSource
     @State private var showWeekend = Day.calendar.isDateInWeekend(Date())
 
     var body: some View {
@@ -1174,30 +1401,21 @@ private struct ScheduleEditor: View {
         let blocks = list.wrappedValue
         let nowID = currentID(blocks)
         VStack(alignment: .leading, spacing: 10) {
-            CapsuleSegments(selection: $showWeekend, options: [(false, "Dia útil"), (true, "Fim de semana")])
-            SettingsGroup {
-                VStack(spacing: 0) {
-                    ForEach(list) { $block in
-                        let index = blocks.firstIndex { $0.id == block.id } ?? 0
-                        ScheduleRow(block: $block,
-                                    next: index + 1 < blocks.count ? blocks[index + 1] : nil,
-                                    isNow: block.id == nowID,
-                                    isFirst: index == 0,
-                                    isLast: index == blocks.count - 1) {
-                            list.wrappedValue.removeAll { $0.id == block.id }
-                        }
-                    }
-                }
-                .padding(.vertical, 6)
-                RowDivider(inset: 14)
-                AddRow(title: "Adicionar bloco") {
+            HStack {
+                CapsuleSegments(selection: $showWeekend, options: [(false, "Dia útil"), (true, "Fim de semana")])
+                Spacer()
+                PillButton(title: "Bloco", symbol: "plus.circle.fill", tint: .aqua) {
                     let last = blocks.map(\.minutes).max() ?? 11 * 60
                     let minutes = min(last + 60, 23 * 60)
-                    list.wrappedValue.append(ScheduleBlock(time: String(format: "%02d:%02d", minutes / 60, minutes % 60), title: "Novo bloco"))
+                    list.wrappedValue.append(ScheduleBlock(time: String(format: "%02d:%02d", minutes / 60, minutes % 60), title: "Novo bloco", duration: 60))
                 }
             }
-            Hint(text: "Cada bloco vai até o começo do próximo, e a ilha avisa quando ele muda. A lista se ordena sozinha pela hora.")
+            let isToday = showWeekend == Day.calendar.isDateInWeekend(Date())
+            DayTimeline(blocks: list, showNow: isToday, nowID: nowID, events: isToday ? calendar.events : [])
+            Hint(text: "Arraste um bloco para mudar a hora e puxe a borda de baixo para mudar a duração, de 15 em 15 min (com ⌥, de 5 em 5). Clique duas vezes num espaço vazio para criar um bloco ali.")
                 .padding(.leading, 4)
+            CalendarLink(calendar: calendar)
+                .padding(.top, 8)
         }
         .animation(.spring(duration: 0.4, bounce: 0.15), value: blocks.map(\.id))
         // Reordena pela hora um instante depois de editar, para a linha não fugir no meio da digitação.
@@ -1213,74 +1431,530 @@ private struct ScheduleEditor: View {
         guard showWeekend == Day.calendar.isDateInWeekend(Date()) else { return nil }
         let c = Day.calendar.dateComponents([.hour, .minute], from: Date())
         let now = (c.hour ?? 0) * 60 + (c.minute ?? 0)
-        return blocks.sorted { $0.minutes < $1.minutes }.last { $0.minutes <= now }?.id
+        let sorted = blocks.sorted { $0.minutes < $1.minutes }
+        return sorted.last { $0.minutes <= now && now < $0.end(in: sorted) }?.id
     }
 }
 
-private struct ScheduleRow: View {
+/// O dia como uma coluna de horas; cada bloco vai até o começo do próximo e muda de hora arrastando.
+private struct DayTimeline: View {
+    @Binding var blocks: [ScheduleBlock]
+    let showNow: Bool
+    let nowID: String?
+    /// Eventos do Calendário (só quando a lista mostrada é a de hoje).
+    var events: [ScheduleBlock] = []
+
+    static let hourHeight: CGFloat = 64
+    static let gutter: CGFloat = 38
+    @State private var scrollHour: Int?
+    @State private var draggingID: String?
+
+    private var startHour: Int { min(6, ((blocks + events).map(\.minutes).min() ?? 360) / 60) }
+
+    private func y(_ minutes: Int) -> CGFloat { CGFloat(minutes - startHour * 60) / 60 * Self.hourHeight }
+
+    /// Blocos de arquivos antigos não têm duração (vão até o próximo). Antes de mexer em um,
+    /// cada bloco guarda a duração que tem agora, para que mover um não estique o vizinho.
+    private func detach() {
+        let sorted = blocks.sorted { $0.minutes < $1.minutes }
+        for i in blocks.indices where blocks[i].duration == nil {
+            blocks[i].duration = blocks[i].end(in: sorted, lastFallback: 60) - blocks[i].minutes
+        }
+    }
+
+    private var nowMinutes: Int {
+        let c = Day.calendar.dateComponents([.hour, .minute], from: Date())
+        return (c.hour ?? 0) * 60 + (c.minute ?? 0)
+    }
+
+    var body: some View {
+        let sorted = blocks.sorted { $0.minutes < $1.minutes }
+        let start = startHour
+        ScrollView {
+            VStack(spacing: 0) {
+                ForEach(start...24, id: \.self) { hour in
+                    HStack(spacing: 6) {
+                        Text("\(hour)h")
+                            .font(.system(size: 10, weight: .medium, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundStyle(.white.opacity(0.32))
+                            .frame(width: Self.gutter - 8, alignment: .trailing)
+                        Rectangle().fill(Color.white.opacity(0.06)).frame(height: 1)
+                    }
+                    .frame(height: 12)
+                    .offset(y: -6)
+                    .frame(height: hour == 24 ? 10 : Self.hourHeight, alignment: .top)
+                    .id(hour)
+                }
+            }
+            .scrollTargetLayout()
+            // Duplo clique num espaço vazio cria um bloco naquela hora.
+            .background(
+                Color.clear
+                    .contentShape(Rectangle())
+                    .onTapGesture(count: 2) { location in
+                        let raw = Int(location.y / Self.hourHeight * 60) + start * 60
+                        let minutes = min(23 * 60 + 45, max(0, raw / 15 * 15))
+                        detach()
+                        blocks.append(ScheduleBlock(time: String(format: "%02d:%02d", minutes / 60, minutes % 60), title: "Novo bloco", duration: 60))
+                    }
+            )
+            .overlay(alignment: .topLeading) {
+              HStack(alignment: .top, spacing: 6) {
+                ZStack(alignment: .topLeading) {
+                    ForEach($blocks) { $block in
+                        // Sem duração e sem próximo, o último bloco aparece com 1 h e sem duração escrita.
+                        let open = block.duration == nil && !sorted.contains { $0.minutes > block.minutes }
+                        let end = block.end(in: sorted, lastFallback: 60)
+                        TimelineBlock(block: $block, height: max(28, y(end) - y(block.minutes) - 3),
+                                      duration: open ? nil : end - block.minutes,
+                                      onBeginEdit: detach, isNow: block.id == nowID,
+                                      dragging: Binding(get: { draggingID == block.id },
+                                                        set: { draggingID = $0 ? block.id : nil })) {
+                            blocks.removeAll { $0.id == block.id }
+                        }
+                        .padding(.leading, Self.gutter)
+                        .offset(y: y(block.minutes) + 1)
+                        .zIndex(draggingID == block.id ? 1 : 0)
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                // Eventos de hoje do Calendário, numa coluna própria (só leitura).
+                if !events.isEmpty {
+                    ZStack(alignment: .topLeading) {
+                        ForEach(events) { event in
+                            EventBlock(event: event, height: max(24, y(event.end(in: [])) - y(event.minutes) - 3))
+                                .offset(y: y(event.minutes) + 1)
+                        }
+                    }
+                    .frame(width: 168)
+                    .frame(maxHeight: .infinity, alignment: .top)
+                }
+              }
+              .overlay(alignment: .topLeading) {
+                if showNow {
+                    HStack(spacing: 0) {
+                        Circle().fill(Color.coral).frame(width: 7, height: 7)
+                        Rectangle().fill(Color.coral).frame(height: 1.5)
+                    }
+                    .padding(.leading, Self.gutter - 4)
+                    .offset(y: y(nowMinutes) - 3.5)
+                    .allowsHitTesting(false)
+                }
+              }
+            }
+            .padding(.top, 12)
+            .padding(.trailing, 4)
+        }
+        .scrollPosition(id: $scrollHour, anchor: .top)
+        .frame(height: 300)
+        .background(Color.white.opacity(0.03), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.white.opacity(0.06)))
+        .onAppear {
+            // Abre no bloco de agora (ou no primeiro), com uma hora de folga acima.
+            let anchor = sorted.first { $0.id == nowID } ?? sorted.first
+            scrollHour = max(start, (anchor?.minutes ?? 8 * 60) / 60 - 1)
+        }
+    }
+}
+
+private struct TimelineBlock: View {
     @Binding var block: ScheduleBlock
-    let next: ScheduleBlock?
+    let height: CGFloat
+    let duration: Int?
+    let onBeginEdit: () -> Void
     let isNow: Bool
-    let isFirst: Bool
-    let isLast: Bool
+    @Binding var dragging: Bool
     let onDelete: () -> Void
+    @State private var hovering = false
+    @State private var dragStart: Int?
+    @State private var resizeStart: Int?
+    @State private var edgeHover = false
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 6) {
+            // Hora só de leitura: rolar por cima tem que rolar a agenda, não mudar a hora.
+            Text(block.time)
+                .font(.system(size: 13, weight: .semibold, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(dragStart != nil ? Color.aqua : .white.opacity(0.85))
+                .padding(.top, 5)
+                .contentTransition(.numericText())
+            InlineField(placeholder: "Bloco", text: $block.title,
+                        font: .system(size: 13, weight: isNow ? .semibold : .medium))
+            Spacer(minLength: 0)
+            do {
+                Text(durationText)
+                    .font(.system(size: 10.5, weight: .medium, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(.white.opacity(0.35))
+                    .padding(.top, 6)
+            }
+            DeleteButton(visible: hovering, action: onDelete)
+        }
+        .padding(.leading, 10)
+        .padding(.trailing, 4)
+        .padding(.top, 1)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .frame(height: height, alignment: .top)
+        .background(Color.aqua.opacity(isNow ? 0.2 : dragStart != nil ? 0.16 : hovering ? 0.12 : 0.08),
+                    in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .overlay(alignment: .leading) {
+            UnevenRoundedRectangle(topLeadingRadius: 8, bottomLeadingRadius: 8, style: .continuous)
+                .fill(Color.aqua.opacity(isNow ? 1 : 0.6))
+                .frame(width: 3)
+        }
+        .shadow(color: .black.opacity(dragStart != nil ? 0.5 : 0), radius: 8, y: 4)
+        .contentShape(Rectangle())
+        .onHover { hovering = $0 }
+        .gesture(
+            // Em coordenadas globais: o bloco anda enquanto é arrastado, então as locais oscilariam.
+            DragGesture(minimumDistance: 4, coordinateSpace: .global)
+                .onChanged { value in
+                    if dragStart == nil { onBeginEdit() }
+                    let start = dragStart ?? block.minutes
+                    dragStart = start
+                    if !dragging { dragging = true }
+                    let snap = NSEvent.modifierFlags.contains(.option) ? 5.0 : 15.0
+                    let raw = Double(start) + Double(value.translation.height) / Double(DayTimeline.hourHeight) * 60
+                    let minutes = min(23 * 60 + 55, max(0, Int((raw / snap).rounded() * snap)))
+                    if minutes != block.minutes {
+                        block.time = String(format: "%02d:%02d", minutes / 60, minutes % 60)
+                        NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+                    }
+                }
+                .onEnded { _ in
+                    dragStart = nil
+                    dragging = false
+                }
+        )
+        .overlay(alignment: .bottom) { resizeEdge }
+        .animation(.snappy(duration: 0.15), value: block.minutes)
+    }
+
+    /// Borda de baixo: puxar muda a duração, de 15 em 15 min (com ⌥, de 5 em 5).
+    private var resizeEdge: some View {
+        Capsule()
+            .fill(Color.white.opacity(edgeHover || resizeStart != nil ? 0.5 : 0))
+            .frame(width: 28, height: 3)
+            .frame(maxWidth: .infinity)
+            .frame(height: 10)
+            .contentShape(Rectangle())
+            .onHover { inside in
+                if inside, !edgeHover { NSCursor.resizeUpDown.push() }
+                if !inside, edgeHover { NSCursor.pop() }
+                edgeHover = inside
+            }
+            .onDisappear { if edgeHover { NSCursor.pop(); edgeHover = false } }
+            .gesture(
+                DragGesture(minimumDistance: 2, coordinateSpace: .global)
+                    .onChanged { value in
+                        if resizeStart == nil { onBeginEdit() }
+                        let start = resizeStart ?? block.duration ?? duration ?? 60
+                        resizeStart = start
+                        if !dragging { dragging = true }
+                        let snap = NSEvent.modifierFlags.contains(.option) ? 5.0 : 15.0
+                        let raw = Double(start) + Double(value.translation.height) / Double(DayTimeline.hourHeight) * 60
+                        let new = min(24 * 60 - block.minutes, max(Int(snap), Int((raw / snap).rounded() * snap)))
+                        if new != block.duration {
+                            block.duration = new
+                            NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+                        }
+                    }
+                    .onEnded { _ in
+                        resizeStart = nil
+                        dragging = false
+                    }
+            )
+            .help("Puxe para mudar a duração")
+    }
+
+    private var durationText: String {
+        guard let duration else { return "" }
+        if duration < 60 { return "\(duration) min" }
+        return duration % 60 == 0 ? "\(duration / 60) h" : String(format: "%d h %02d", duration / 60, duration % 60)
+    }
+}
+
+/// Evento do Calendário na linha do tempo: cor da agenda, só leitura; clicar abre o Calendário.
+private struct EventBlock: View {
+    let event: ScheduleBlock
+    let height: CGFloat
     @State private var hovering = false
 
     var body: some View {
-        HStack(spacing: 10) {
-            TimeScrub(time: $block.time)
-            timeline
-            InlineField(placeholder: "Bloco", text: $block.title,
-                        font: .system(size: 13.5, weight: isNow ? .semibold : .medium))
-            if isNow {
-                Text("AGORA")
-                    .font(.system(size: 9, weight: .heavy, design: .rounded))
-                    .kerning(0.5)
-                    .foregroundStyle(.black)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(Color.aqua, in: Capsule())
+        let tint = event.calendar?.color ?? .white
+        VStack(alignment: .leading, spacing: 1) {
+            HStack(spacing: 5) {
+                Text(event.time)
+                    .font(.system(size: 11, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(.white.opacity(0.6))
+                Text(event.title)
+                    .font(.system(size: 12, weight: .semibold))
+                    .lineLimit(1)
             }
-            Text(duration)
-                .font(.system(size: 11, weight: .medium, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(.white.opacity(0.35))
-                .frame(width: 52, alignment: .trailing)
-            DeleteButton(visible: hovering, action: onDelete)
+            if height >= 40, let name = event.calendar?.name {
+                Text(name)
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(.white.opacity(0.45))
+                    .lineLimit(1)
+            }
         }
-        .padding(.leading, 12)
-        .padding(.trailing, 8)
-        .frame(height: 42)
-        .background(Color.aqua.opacity(isNow ? 0.07 : 0))
-        .background(Color.white.opacity(hovering ? 0.025 : 0))
+        .padding(.leading, 9)
+        .padding(.trailing, 6)
+        .padding(.top, 5)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .frame(height: height, alignment: .top)
+        .background(tint.opacity(hovering ? 0.3 : 0.2), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .overlay(alignment: .leading) {
+            UnevenRoundedRectangle(topLeadingRadius: 8, bottomLeadingRadius: 8, style: .continuous)
+                .fill(tint)
+                .frame(width: 3)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
+        .onTapGesture { AppLink.open(CalendarSource.appURL) }
+        .help("\(event.title) · \(event.calendar?.name ?? "") — clique para abrir no Calendário")
     }
+}
 
-    /// Ponto do bloco sobre uma linha que liga ao anterior e ao próximo.
-    private var timeline: some View {
-        ZStack {
-            VStack(spacing: 0) {
-                Rectangle().fill(Color.white.opacity(isFirst ? 0 : 0.12)).frame(width: 2)
-                Rectangle().fill(Color.white.opacity(isLast ? 0 : 0.12)).frame(width: 2)
+/// Ligar a agenda às agendas do Mac e escolher quais entram.
+private struct CalendarLink: View {
+    @ObservedObject var calendar: CalendarSource
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            GroupHeader(title: "Agendas do Mac", symbol: "calendar", tint: .coral)
+            SettingsGroup {
+                switch calendar.access {
+                case .notDetermined:
+                    SettingsRow(label: "Mostrar os eventos de hoje junto da rotina") {
+                        PillButton(title: "Conectar", symbol: "link", tint: .aqua) { calendar.requestAccess() }
+                    }
+                case .denied:
+                    SettingsRow(label: "O notchd não tem acesso ao Calendário") {
+                        PillButton(title: "Abrir Ajustes", symbol: "gearshape.fill", tint: .aqua) {
+                            NSWorkspace.shared.open(CalendarSource.privacyURL)
+                        }
+                    }
+                case .granted:
+                    SettingsRow(label: "Mostrar os eventos de hoje") {
+                        Toggle("", isOn: Binding(get: { calendar.enabled }, set: { calendar.enabled = $0 }))
+                            .labelsHidden().toggleStyle(.switch).controlSize(.small)
+                    }
+                    if calendar.enabled {
+                        ForEach(calendar.calendars) { info in
+                            RowDivider()
+                            HStack(spacing: 9) {
+                                Circle().fill(info.color).frame(width: 9, height: 9)
+                                Text(info.title).font(.system(size: 13))
+                                Text(info.account).font(.system(size: 11)).foregroundStyle(.white.opacity(0.4))
+                                Spacer()
+                                Toggle("", isOn: Binding(
+                                    get: { !calendar.hidden.contains(info.id) },
+                                    set: { on in
+                                        var hidden = calendar.hidden
+                                        if on { hidden.remove(info.id) } else { hidden.insert(info.id) }
+                                        calendar.hidden = hidden
+                                    }
+                                ))
+                                .labelsHidden().toggleStyle(.checkbox)
+                            }
+                            .padding(.horizontal, 14)
+                            .frame(minHeight: 36)
+                        }
+                    }
+                }
             }
-            Circle()
-                .fill(isNow ? Color.aqua : Color(white: 0.4))
-                .frame(width: isNow ? 9 : 7, height: isNow ? 9 : 7)
-                .overlay(Circle().strokeBorder(Color.aqua.opacity(isNow ? 0.35 : 0), lineWidth: 4).padding(-4))
+            Hint(text: "Lê o app Calendário do Mac: Google, iCloud, Outlook… Para o Google Agenda, adicione a conta em Ajustes do Sistema › Contas de Internet. Eventos de dia inteiro ficam de fora, e o notchd não muda nada nas agendas.")
+                .padding(.horizontal, 4)
         }
-        .frame(width: 14, height: 42)
-    }
-
-    private var duration: String {
-        guard let next, next.minutes > block.minutes else { return "" }
-        let m = next.minutes - block.minutes
-        if m < 60 { return "\(m) min" }
-        return m % 60 == 0 ? "\(m / 60) h" : "\(m / 60) h \(m % 60)"
     }
 }
 
 // MARK: - Datas e avisos
+
+/// Hoje, o evento e o período numa régua só: a bandeira e as pontas do período andam arrastando, de dia em dia.
+private struct DateRuler: View {
+    @Binding var data: AppData
+    /// Durante um arrasto a escala fica parada; ao soltar ela se ajusta de novo.
+    @State private var frozen: ClosedRange<Int>?
+    @State private var dragStart: Int?
+    @State private var dragging: Handle?
+
+    enum Handle { case exam, start, end }
+
+    private let today = Day.calendar.startOfDay(for: Date())
+
+    private func offset(_ key: String) -> Int? { Day.date(key).map { Day.days(from: today, to: $0) } }
+    private func key(_ offset: Int) -> String { Day.key(Day.calendar.date(byAdding: .day, value: offset, to: today) ?? today) }
+    private func date(_ offset: Int) -> Date { Day.calendar.date(byAdding: .day, value: offset, to: today) ?? today }
+
+    private var fitted: ClosedRange<Int> {
+        let values = [0] + [data.examDate, data.vacationStart, data.vacationEnd].compactMap(offset)
+        let lo = values.min() ?? 0, hi = values.max() ?? 0
+        let pad = max(7, (hi - lo) / 8)
+        return (lo - pad)...(hi + pad)
+    }
+
+    private static let month: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "pt_BR")
+        f.dateFormat = "MMM"
+        return f
+    }()
+
+    private static let short: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "pt_BR")
+        f.dateFormat = "d MMM"
+        return f
+    }()
+
+    var body: some View {
+        GeometryReader { geo in
+            let range = frozen ?? fitted
+            let width = geo.size.width
+            let span = CGFloat(max(1, range.upperBound - range.lowerBound))
+            let x = { (d: Int) -> CGFloat in CGFloat(d - range.lowerBound) / span * width }
+            let exam = offset(data.examDate) ?? 30
+            let start = offset(data.vacationStart) ?? 0
+            let end = offset(data.vacationEnd) ?? 60
+            ZStack(alignment: .topLeading) {
+                monthTicks(range: range, x: x)
+                // Período
+                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                    .fill(Color.sol.opacity(0.25))
+                    .frame(width: max(2, x(end) - x(start)), height: 10)
+                    .offset(x: x(start), y: 66)
+                Text(data.periodName)
+                    .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                    .foregroundStyle(Color.sol.opacity(0.85))
+                    .lineLimit(1)
+                    .fixedSize()
+                    .offset(x: x(start) + 2, y: 80)
+                handle(.start, at: x(start), value: start, span: span, width: width)
+                handle(.end, at: x(end), value: end, span: span, width: width)
+                // Hoje
+                Rectangle().fill(Color.aqua).frame(width: 1.5, height: 62).offset(x: x(0) - 0.75, y: 34)
+                Text("hoje")
+                    .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                    .foregroundStyle(Color.aqua)
+                    .fixedSize()
+                    .offset(x: x(0) - 12, y: 98)
+                // Evento
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(spacing: 4) {
+                        Image(systemName: "flag.fill").font(.system(size: 10, weight: .bold))
+                        Text(data.examLabel.isEmpty ? "Evento" : data.examLabel)
+                            .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                        if dragging == .exam {
+                            Text(Self.short.string(from: date(exam)))
+                                .font(.system(size: 10.5, weight: .medium, design: .rounded))
+                                .foregroundStyle(.white.opacity(0.7))
+                        }
+                    }
+                    .lineLimit(1)
+                    .fixedSize()
+                    Rectangle().frame(width: 1.5, height: 70).padding(.leading, 3)
+                }
+                .foregroundStyle(Color.coral)
+                .contentShape(Rectangle())
+                .offset(x: x(exam) - 3.75, y: 8)
+                .gesture(drag(.exam, value: exam, span: span, width: width))
+                .help("Arraste para mudar a data do evento")
+            }
+        }
+        .frame(height: 132)
+        .padding(.horizontal, 18)
+        .padding(.vertical, 10)
+        .background(Color.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.white.opacity(0.06)))
+        .animation(.spring(duration: 0.35, bounce: 0.1), value: frozen == nil ? fitted : nil)
+    }
+
+    private func handle(_ kind: Handle, at x: CGFloat, value: Int, span: CGFloat, width: CGFloat) -> some View {
+        RoundedRectangle(cornerRadius: 4, style: .continuous)
+            .fill(Color.sol)
+            .frame(width: 10, height: 22)
+            .overlay {
+                if dragging == kind {
+                    Text(Self.short.string(from: date(value)))
+                        .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.white)
+                        .fixedSize()
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Color(white: 0.2), in: Capsule())
+                        .offset(y: -22)
+                }
+            }
+            .frame(width: 22, height: 30)
+            .contentShape(Rectangle())
+            .offset(x: x - 11, y: 56)
+            .gesture(drag(kind, value: value, span: span, width: width))
+            .help(kind == .start ? "Início do período" : "Fim do período")
+    }
+
+    private func drag(_ kind: Handle, value: Int, span: CGFloat, width: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 2)
+            .onChanged { g in
+                if frozen == nil { frozen = fitted }
+                let origin = dragStart ?? value
+                dragStart = origin
+                dragging = kind
+                var new = origin + Int((g.translation.width / width * span).rounded())
+                switch kind {
+                case .exam:
+                    if new != value { data.examDate = key(new) } else { return }
+                case .start:
+                    new = min(new, offset(data.vacationEnd) ?? new)
+                    if new != value { data.vacationStart = key(new) } else { return }
+                case .end:
+                    new = max(new, offset(data.vacationStart) ?? new)
+                    if new != value { data.vacationEnd = key(new) } else { return }
+                }
+                NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+            }
+            .onEnded { _ in
+                dragStart = nil
+                dragging = nil
+                frozen = nil
+            }
+    }
+
+    /// Traço e nome no começo de cada mês (pulando meses se a régua for longa).
+    private func monthTicks(range: ClosedRange<Int>, x: @escaping (Int) -> CGFloat) -> some View {
+        let cal = Day.calendar
+        var marks: [(offset: Int, label: String)] = []
+        let first = date(range.lowerBound)
+        var month = cal.date(from: cal.dateComponents([.year, .month], from: first)) ?? first
+        let every = max(1, Int((Double(range.upperBound - range.lowerBound) / 30 / 7).rounded(.up)))
+        var i = 0
+        while true {
+            let off = Day.days(from: today, to: month)
+            if off > range.upperBound { break }
+            if off >= range.lowerBound, i % every == 0 { marks.append((off, Self.month.string(from: month).replacingOccurrences(of: ".", with: ""))) }
+            month = cal.date(byAdding: .month, value: 1, to: month) ?? month.addingTimeInterval(86400 * 31)
+            i += 1
+        }
+        return ZStack(alignment: .topLeading) {
+            Rectangle().fill(Color.white.opacity(0.1)).frame(height: 1).offset(y: 112)
+            ForEach(marks, id: \.offset) { mark in
+                Rectangle().fill(Color.white.opacity(0.15)).frame(width: 1, height: 6).offset(x: x(mark.offset), y: 109)
+                Text(mark.label)
+                    .font(.system(size: 10, weight: .medium, design: .rounded))
+                    .foregroundStyle(.white.opacity(0.35))
+                    .fixedSize()
+                    .offset(x: x(mark.offset) + 3, y: 116)
+            }
+        }
+        .allowsHitTesting(false)
+    }
+}
+
 
 enum DatesPart: CaseIterable { case vacation, exam, alerts, closedIsland }
 
@@ -1295,6 +1969,9 @@ private struct DatesEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
+            if parts.contains(.exam) && parts.contains(.vacation) {
+                DateRuler(data: $data)
+            }
             if parts.contains(.exam) {
                 group("Evento", symbol: "flag.fill", tint: .coral, footer: examSummary) {
                     SettingsRow(label: "Nome") {

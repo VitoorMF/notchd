@@ -173,6 +173,8 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_LSUIElement = YES;
 				INFOPLIST_KEY_NSAppleEventsUsageDescription = "Para mostrar a música do Spotify na ilha e controlar tocar, pausar e pular.";
+				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Para mostrar os eventos de hoje (Google, iCloud, Outlook…) na agenda da ilha. O notchd só lê, não muda nada.";
+				INFOPLIST_KEY_NSCalendarsUsageDescription = "Para mostrar os eventos de hoje na agenda da ilha.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
@@ -200,6 +202,8 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_LSUIElement = YES;
 				INFOPLIST_KEY_NSAppleEventsUsageDescription = "Para mostrar a música do Spotify na ilha e controlar tocar, pausar e pular.";
+				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Para mostrar os eventos de hoje (Google, iCloud, Outlook…) na agenda da ilha. O notchd só lê, não muda nada.";
+				INFOPLIST_KEY_NSCalendarsUsageDescription = "Para mostrar os eventos de hoje na agenda da ilha.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",

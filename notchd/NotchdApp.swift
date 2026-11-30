@@ -72,7 +72,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func openEditor(activate: Bool = true) {
         if editorWindow == nil {
             let window = NSWindow(
-                contentRect: NSRect(x: 0, y: 0, width: 780, height: 720),
+                // Depuração: NOTCH_EDITOR_HEIGHT deixa a janela mais alta, para ver tudo na imagem do editor.
+                contentRect: NSRect(x: 0, y: 0, width: 780,
+                                    height: ProcessInfo.processInfo.environment["NOTCH_EDITOR_HEIGHT"].flatMap(Double.init) ?? 720),
                 styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                 backing: .buffered, defer: false
             )

@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import Foundation
 import SwiftUI
 
@@ -13,6 +14,8 @@ final class RoutineStore: ObservableObject {
     let pomodoro = PomodoroTimer()
     let claude = ClaudeMonitor()
     let spotify = SpotifyMonitor()
+    let calendar = CalendarSource()
+    private var calendarSink: AnyCancellable?
 
     private var timer: Timer?
     private var lastBlockID: String?
@@ -29,6 +32,8 @@ final class RoutineStore: ObservableObject {
         self.persist = persist
         self.data = persist ? Self.load() : .default
         syncPomodoro()
+        // Eventos novos do Calendário mudam a agenda de hoje: avisa quem observa a rotina.
+        calendarSink = calendar.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
     }
 
     private let persist: Bool
@@ -110,6 +115,7 @@ final class RoutineStore: ObservableObject {
     func tick() {
         now = Date()
         let key = todayKey
+        calendar.reload(for: now)
 
         // Mudança de bloco da agenda (só dentro do mesmo dia; virar o dia não é aviso).
         let blockID = currentBlock?.id
@@ -230,7 +236,8 @@ final class RoutineStore: ObservableObject {
     // MARK: Agenda
 
     var todaySchedule: [ScheduleBlock] {
-        (isWeekend ? data.weekendSchedule : data.weekdaySchedule).sorted { $0.minutes < $1.minutes }
+        // A rotina do tipo de dia mais os eventos de hoje do Calendário.
+        ((isWeekend ? data.weekendSchedule : data.weekdaySchedule) + calendar.events).sorted { $0.minutes < $1.minutes }
     }
 
     private var minutesNow: Int {
@@ -238,13 +245,32 @@ final class RoutineStore: ObservableObject {
         return (c.hour ?? 0) * 60 + (c.minute ?? 0)
     }
 
-    var currentBlock: ScheduleBlock? { todaySchedule.last { $0.minutes <= minutesNow } }
+    /// O bloco em andamento; `nil` antes do primeiro e nos intervalos livres entre blocos.
+    var currentBlock: ScheduleBlock? {
+        todaySchedule.last { $0.minutes <= minutesNow && minutesNow < end(of: $0) }
+    }
+
+    /// Fim de um bloco. Os da rotina sem duração vão até o próximo bloco da rotina (não até um evento).
+    func end(of block: ScheduleBlock) -> Int {
+        if block.isEvent { return block.end(in: []) }
+        let routine = (isWeekend ? data.weekendSchedule : data.weekdaySchedule).sorted { $0.minutes < $1.minutes }
+        return block.end(in: routine)
+    }
     var nextBlock: ScheduleBlock? { todaySchedule.first { $0.minutes > minutesNow } }
 
-    /// Quanto do bloco atual já passou (0...1); `nil` no último bloco, que não tem fim marcado.
+    /// O que mostrar em "Agora" quando não há bloco em andamento.
+    var currentTitle: String {
+        if let currentBlock { return currentBlock.title }
+        return todaySchedule.first.map { $0.minutes <= minutesNow } == true ? "Livre" : "Antes do 1º bloco"
+    }
+
+    /// Quanto do bloco atual já passou (0...1); `nil` no último bloco sem duração, que não tem fim marcado.
     var currentBlockFraction: Double? {
-        guard let current = currentBlock, let next = nextBlock, next.minutes > current.minutes else { return nil }
-        return Double(minutesNow - current.minutes) / Double(next.minutes - current.minutes)
+        guard let current = currentBlock else { return nil }
+        if current.duration == nil, !todaySchedule.contains(where: { !$0.isEvent && $0.minutes > current.minutes }) { return nil }
+        let end = end(of: current)
+        guard end > current.minutes else { return nil }
+        return Double(minutesNow - current.minutes) / Double(end - current.minutes)
     }
 
     /// "em 32 min", "em 1h20"

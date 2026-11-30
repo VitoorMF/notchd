@@ -17,13 +17,27 @@ struct ScheduleBlock: Codable, Identifiable, Hashable {
     var title: String
     /// Identidade estável: editar a hora ou o título não troca o bloco por outro.
     var key: String
+    /// Duração em minutos. Sem ela (arquivos antigos), o bloco vai até o começo do próximo.
+    var duration: Int?
+    /// Preenchido nos eventos vindos do Calendário (não é salvo no dados.json).
+    var calendar: CalendarTag?
+
+    struct CalendarTag: Hashable {
+        let name: String
+        let color: Color
+    }
+
+    var isEvent: Bool { calendar != nil }
+
+    private enum CodingKeys: String, CodingKey { case time, title, key, duration }
 
     var id: String { key }
 
-    init(time: String, title: String, key: String = UUID().uuidString) {
+    init(time: String, title: String, key: String = UUID().uuidString, duration: Int? = nil) {
         self.time = time
         self.title = title
         self.key = key
+        self.duration = duration
     }
 
     // Arquivos antigos não têm `key`; cria uma ao ler.
@@ -32,11 +46,20 @@ struct ScheduleBlock: Codable, Identifiable, Hashable {
         time = try c.decode(String.self, forKey: .time)
         title = try c.decode(String.self, forKey: .title)
         key = try c.decodeIfPresent(String.self, forKey: .key) ?? UUID().uuidString
+        duration = try c.decodeIfPresent(Int.self, forKey: .duration)
     }
 
     var minutes: Int {
         let parts = time.split(separator: ":").compactMap { Int($0) }
         return parts.count == 2 ? parts[0] * 60 + parts[1] : 0
+    }
+
+    /// Fim do bloco em minutos do dia, numa lista já ordenada pela hora.
+    /// Sem duração, vai até o próximo bloco (ou `lastFallback` minutos, se for o último).
+    func end(in sorted: [ScheduleBlock], lastFallback: Int? = nil) -> Int {
+        if let duration { return min(24 * 60, minutes + max(5, duration)) }
+        if let next = sorted.first(where: { $0.minutes > minutes }) { return next.minutes }
+        return lastFallback.map { min(24 * 60, minutes + $0) } ?? 24 * 60
     }
 }
 
