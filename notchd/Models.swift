@@ -85,6 +85,8 @@ struct AppData: Codable {
     var notified: [String: [String]]
     /// Widgets da ilha aberta, na ordem. Opcional para arquivos antigos continuarem abrindo.
     var widgets: [WidgetConfig]?
+    /// "yyyy-MM-dd" → copos de água bebidos no dia.
+    var water: [String: Int]? = nil
 
     var layout: [WidgetConfig] { widgets ?? WidgetConfig.defaultLayout }
 
@@ -128,7 +130,7 @@ struct AppData: Codable {
 // MARK: - Widgets
 
 enum WidgetKind: String, CaseIterable, Identifiable {
-    case today, habits, agenda, week, clock, pomodoro, claude, spotify, note, countdown
+    case today, habits, agenda, week, clock, pomodoro, claude, spotify, note, countdown, water
 
     var id: String { rawValue }
 
@@ -144,6 +146,7 @@ enum WidgetKind: String, CaseIterable, Identifiable {
         case .spotify: return "Tocando agora"
         case .note: return "Nota"
         case .countdown: return "Contagem"
+        case .water: return "Água"
         }
     }
 
@@ -159,6 +162,7 @@ enum WidgetKind: String, CaseIterable, Identifiable {
         case .spotify: return "Música do Spotify, com controles"
         case .note: return "Um texto seu, com título e cor"
         case .countdown: return "Dias até uma data que você escolhe"
+        case .water: return "Copos do dia, com lembrete para beber"
         }
     }
 }
@@ -178,6 +182,10 @@ struct WidgetConfig: Codable, Identifiable, Hashable {
     var focusMinutes: Int?
     var breakMinutes: Int?
     var longBreakMinutes: Int?
+    /// Água: meta de copos no dia (8), tamanho do copo em ml (250) e lembrete em minutos (60; 0 desliga).
+    var waterGoal: Int?
+    var glassML: Int?
+    var remindMinutes: Int?
 
     var type: WidgetKind { WidgetKind(rawValue: kind) ?? .note }
 
@@ -217,6 +225,7 @@ enum WidgetLayout {
         case .spotify: return 236
         case .note: return 176
         case .countdown: return 150
+        case .water: return 164
         }
     }
 

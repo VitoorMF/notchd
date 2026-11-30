@@ -17,6 +17,7 @@ struct WidgetView: View {
         case .spotify: SpotifyWidget(spotify: store.spotify)
         case .note: NoteWidget(config: config)
         case .countdown: CountdownWidget(config: config, now: store.now)
+        case .water: WaterWidget(store: store)
         }
     }
 }
@@ -215,5 +216,109 @@ struct CountdownWidget: View {
         if days == 0 { return "é hoje" }
         let unit = abs(days) == 1 ? "dia" : "dias"
         return days > 0 ? "\(unit) até lá" : "\(unit) atrás"
+    }
+}
+
+// MARK: Widget: água
+
+/// Copos de água do dia: o copo enche até a meta e o botão soma um copo.
+struct WaterWidget: View {
+    @ObservedObject var store: RoutineStore
+
+    var body: some View {
+        let count = store.waterToday
+        let goal = store.waterGoal
+        let done = count >= goal
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 4) {
+                WidgetTitle(text: done ? "ÁGUA · META BATIDA" : "ÁGUA", tint: done ? .aqua : .white.opacity(0.45))
+                Spacer(minLength: 0)
+                Text(RoutineStore.liters(count * store.glassML))
+                    .font(.system(size: 9.5, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(.white.opacity(0.45))
+            }
+
+            Spacer(minLength: 0)
+
+            HStack(alignment: .bottom, spacing: 12) {
+                WaterGlass(fraction: Double(count) / Double(goal))
+                    .frame(width: 36, height: 52)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("\(count)")
+                        .font(.system(size: 38, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(done ? Color.aqua : .white)
+                        .contentTransition(.numericText())
+                        .frame(height: 40)
+                    Text("de \(goal) copos")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.7))
+                }
+            }
+
+            Spacer(minLength: 0)
+
+            HStack(spacing: 6) {
+                Button { store.addWater(1) } label: {
+                    Label("Copo", systemImage: "plus")
+                        .font(.system(size: 11.5, weight: .bold, design: .rounded))
+                        .foregroundStyle(.black)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 26)
+                        .background(Color.aqua, in: Capsule())
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .help("Bebi um copo (\(store.glassML) ml)")
+                Button { store.addWater(-1) } label: {
+                    Image(systemName: "minus")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(.white.opacity(count > 0 ? 0.8 : 0.25))
+                        .frame(width: 26, height: 26)
+                        .background(Color.white.opacity(0.1), in: Circle())
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .disabled(count == 0)
+                .help("Tirar um copo")
+            }
+        }
+        .widgetTile()
+        .animation(.spring(duration: 0.45, bounce: 0.25), value: count)
+    }
+}
+
+/// Copo (mais estreito embaixo) com a água no nível de `fraction`.
+struct WaterGlass: View {
+    let fraction: Double
+
+    var body: some View {
+        GeometryReader { proxy in
+            let level = min(max(fraction, 0), 1)
+            ZStack(alignment: .bottom) {
+                GlassShape().fill(Color.white.opacity(0.06))
+                Rectangle()
+                    .fill(LinearGradient(colors: [Color.aqua.opacity(0.75), Color.aqua], startPoint: .top, endPoint: .bottom))
+                    .frame(height: proxy.size.height * level)
+            }
+            .clipShape(GlassShape())
+            .overlay(GlassShape().stroke(Color.white.opacity(0.35), lineWidth: 1.5))
+        }
+    }
+}
+
+struct GlassShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        let inset = rect.width * 0.14
+        var p = Path()
+        p.move(to: CGPoint(x: rect.minX, y: rect.minY))
+        p.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+        p.addLine(to: CGPoint(x: rect.maxX - inset, y: rect.maxY - 4))
+        p.addQuadCurve(to: CGPoint(x: rect.maxX - inset - 4, y: rect.maxY), control: CGPoint(x: rect.maxX - inset, y: rect.maxY))
+        p.addLine(to: CGPoint(x: rect.minX + inset + 4, y: rect.maxY))
+        p.addQuadCurve(to: CGPoint(x: rect.minX + inset, y: rect.maxY - 4), control: CGPoint(x: rect.minX + inset, y: rect.maxY))
+        p.closeSubpath()
+        return p
     }
 }

@@ -15,6 +15,7 @@ extension WidgetKind {
         case .spotify: return SymbolIcon.spotify
         case .note: return "note.text"
         case .countdown: return "hourglass"
+        case .water: return "drop.fill"
         }
     }
 
@@ -178,6 +179,7 @@ private struct WidgetDetail: View {
         case .agenda: return "A linha coral é agora. Entre um bloco e outro, o widget mostra Livre."
         case .today: return "Hoje, o evento e o período na mesma régua."
         case .pomodoro, .countdown: return config == nil ? nil : "Mudou aqui, muda no widget."
+        case .water: return config == nil ? nil : "Clique em Copo no widget a cada copo que beber."
         case .note: return config == nil ? nil : "Escreve aqui, aparece na ilha."
         case .habits, .week: return "Clique num hábito na ilha para marcar o dia."
         case .claude: return "Clique no widget para abrir a página de uso do Claude."
@@ -257,11 +259,15 @@ private struct WidgetDetail: View {
             ClockSettings { open(.kind(.agenda)) }
         case .spotify:
             SpotifySettings(spotify: store.spotify, onIsland: widgets.prefix(WidgetLayout.maxCount).contains { $0.type == .spotify })
-        case .pomodoro, .note, .countdown:
+        case .pomodoro, .note, .countdown, .water:
             if let config {
                 WidgetSettings(widget: config)
             } else {
-                Hint(text: "Cada \(kind?.label ?? "") tem os próprios ajustes: ponha na ilha e clique nele lá em cima para ajustar.")
+                Hint(text: kind?.allowsMany == true
+                     ? "Cada \(kind?.label ?? "") tem os próprios ajustes: ponha na ilha e clique nele lá em cima para ajustar."
+                     : widgets.count >= WidgetLayout.maxCount
+                     ? "Os ajustes aparecem depois de pôr o widget na ilha. Ela está cheia: arraste este widget da bandeja por cima de outro para trocar."
+                     : "Os ajustes aparecem depois de pôr o widget na ilha: use o botão Pôr na ilha aqui em cima.")
             }
         }
     }
@@ -945,6 +951,19 @@ private struct WidgetSettings: View {
                 .animation(.snappy(duration: 0.2), value: widget.date)
                 colorRow
             }
+        case .water:
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 10) {
+                    NumberRoll(title: "Meta · copos", value: $widget.waterGoal, fallback: 8, range: 1...20, step: 1, tint: .aqua)
+                    NumberRoll(title: "Copo · ml", value: $widget.glassML, fallback: 250, range: 50...1000, step: 50, tint: .aqua)
+                    NumberRoll(title: "Lembrete · min", value: $widget.remindMinutes, fallback: 60, range: 0...240, step: 15,
+                               tint: .sol, zeroText: "Off")
+                }
+                let goal = widget.waterGoal ?? 8, glass = widget.glassML ?? 250, every = widget.remindMinutes ?? 60
+                Hint(text: "Meta de \(RoutineStore.liters(goal * glass)) por dia. "
+                     + (every == 0 ? "Sem lembretes." : "Das 8h às 22h, a ilha lembra de beber água se você passar \(every) min sem marcar um copo, até bater a meta."))
+                    .padding(.leading, 4)
+            }
         default:
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 10) {
@@ -989,6 +1008,54 @@ private struct WidgetSettings: View {
                 .background(Color.white.opacity(0.08), in: Capsule())
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// Roleta genérica: número grande que muda rolando ou arrastando, de `step` em `step` (⌥ de 1 em 1).
+private struct NumberRoll: View {
+    let title: String
+    @Binding var value: Int?
+    let fallback: Int
+    let range: ClosedRange<Int>
+    let step: Int
+    let tint: Color
+    var zeroText: String? = nil
+    @State private var hovering = false
+
+    private func text(_ v: Int) -> String { v == 0 ? (zeroText ?? "0") : "\(v)" }
+
+    var body: some View {
+        let current = value ?? fallback
+        let up = min(range.upperBound, current + step), down = max(range.lowerBound, current - step)
+        VStack(spacing: 1) {
+            Text(up != current ? text(up) : " ")
+                .font(.system(size: 13, weight: .medium, design: .rounded))
+                .foregroundStyle(.white.opacity(hovering ? 0.35 : 0.18))
+            Text(text(current))
+                .font(.system(size: 36, weight: .semibold, design: .rounded))
+                .foregroundStyle(hovering ? tint : .white)
+                .contentTransition(.numericText())
+            Text(down != current ? text(down) : " ")
+                .font(.system(size: 13, weight: .medium, design: .rounded))
+                .foregroundStyle(.white.opacity(hovering ? 0.35 : 0.18))
+            Text(title)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(.white.opacity(0.5))
+                .padding(.top, 6)
+        }
+        .monospacedDigit()
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 12)
+        .background(Color.white.opacity(hovering ? 0.07 : 0.045), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(tint.opacity(hovering ? 0.5 : 0.08)))
+        .contentShape(Rectangle())
+        .onHover { hovering = $0 }
+        .scrubbable { d, fine in
+            let v = value ?? fallback
+            value = min(range.upperBound, max(range.lowerBound, v + d * (fine ? 1 : step)))
+        }
+        .help("Role ou arraste para cima e para baixo · ⌥ de 1 em 1")
+        .animation(.snappy(duration: 0.18), value: current)
     }
 }
 

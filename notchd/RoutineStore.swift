@@ -19,6 +19,8 @@ final class RoutineStore: ObservableObject {
 
     private var timer: Timer?
     private var lastBlockID: String?
+    /// Último copo ou lembrete de água; o próximo lembrete conta a partir daqui.
+    private var lastWaterNudge = Date()
     private var lastDayKey: String?
     private var wakeObserver: NSObjectProtocol?
 
@@ -128,6 +130,16 @@ final class RoutineStore: ObservableObject {
 
         let comps = Day.calendar.dateComponents([.hour, .weekday], from: now)
 
+        // Água: lembrete de tempos em tempos, das 8h às 22h, enquanto não bate a meta.
+        if let config = waterConfig, (8..<22).contains(comps.hour ?? 0), waterToday < waterGoal {
+            let every = config.remindMinutes ?? 60
+            if every > 0, now.timeIntervalSince(lastWaterNudge) >= Double(every * 60) {
+                lastWaterNudge = now
+                onAlert?(IslandAlert(icon: "drop.fill", title: "Hora de beber água",
+                                     subtitle: "\(waterToday) de \(waterGoal) copos hoje · clique no widget para marcar", tint: .aqua))
+            }
+        }
+
         // 20h: ainda falta hábito.
         if comps.hour == 20, !pendingHabits.isEmpty, markNotified("20h", day: key) {
             let pending = pendingHabits
@@ -153,6 +165,42 @@ final class RoutineStore: ObservableObject {
         data.notified = [day: list]
         save()
         return true
+    }
+
+    // MARK: Água
+
+    /// O widget de água na ilha (é dele que vêm a meta, o copo e o lembrete).
+    var waterConfig: WidgetConfig? { data.layout.prefix(WidgetLayout.maxCount).first { $0.type == .water } }
+    var waterGoal: Int { max(1, waterConfig?.waterGoal ?? 8) }
+    var glassML: Int { waterConfig?.glassML ?? 250 }
+    var waterToday: Int { data.water?[todayKey] ?? 0 }
+
+    /// Soma (ou tira, com −1) copos de hoje. Bater a meta dá um aviso.
+    func addWater(_ delta: Int = 1) {
+        let before = waterToday
+        let count = max(0, before + delta)
+        guard count != before else { return }
+        var water = data.water ?? [:]
+        // Guarda só os últimos 60 dias.
+        let cutoff = Day.key(Day.calendar.date(byAdding: .day, value: -60, to: now) ?? now)
+        water = water.filter { $0.key >= cutoff }
+        water[todayKey] = count
+        data.water = water
+        save()
+        if delta > 0 { lastWaterNudge = now }
+        if before < waterGoal, count >= waterGoal {
+            onAlert?(IslandAlert(icon: "drop.fill", title: "Meta de água batida!",
+                                 subtitle: "\(count) copos · \(Self.liters(count * glassML)) hoje", tint: .aqua))
+        }
+    }
+
+    /// "1,5 L" ou "750 ml".
+    static func liters(_ ml: Int) -> String {
+        if ml < 1000 { return "\(ml) ml" }
+        let l = Double(ml) / 1000
+        let text = l == l.rounded() ? String(format: "%.0f", l) : String(format: "%.2f", l)
+            .replacingOccurrences(of: "0$", with: "", options: .regularExpression)
+        return text.replacingOccurrences(of: ".", with: ",") + " L"
     }
 
     // MARK: Hoje
