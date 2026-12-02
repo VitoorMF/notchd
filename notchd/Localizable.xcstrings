@@ -783,6 +783,23 @@
         }
       }
     },
+    "ADICIONAR WIDGET": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ADD WIDGET"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ADICIONAR WIDGET"
+          }
+        }
+      }
+    },
     "AGENDA": {
       "extractionState": "manual",
       "localizations": {
@@ -1017,6 +1034,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Adicionar hábito"
+          }
+        }
+      }
+    },
+    "Adicionar widget": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add widget"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adicionar widget"
           }
         }
       }
@@ -3707,19 +3741,19 @@
         }
       }
     },
-    "Nenhum widget. Use o botão acima para escolher.": {
+    "Nenhum widget. Use o + acima para escolher.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No widgets. Use the button above to choose."
+            "value": "No widgets. Use the + above to choose."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nenhum widget. Use o botão acima para escolher."
+            "value": "Nenhum widget. Use o + acima para escolher."
           }
         }
       }
@@ -5454,6 +5488,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Voltar a ilha para os widgets padrão?"
+          }
+        }
+      }
+    },
+    "Volume": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volume"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volume"
+          }
+        }
+      }
+    },
+    "Volume: role ou arraste · clique no alto-falante para silenciar": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volume: scroll or drag · click the speaker to mute"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volume: role ou arraste · clique no alto-falante para silenciar"
           }
         }
       }

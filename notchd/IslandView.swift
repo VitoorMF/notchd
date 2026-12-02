@@ -28,6 +28,13 @@ struct IslandView: View {
                        var data = store.data
                        data.widgets = data.layout.map { $0.id == config.id ? WidgetConfig(kind) : $0 }
                        store.replace(data)
+                   },
+                   onAdd: { kind in
+                       // Escolheu no "+" da ilha: o novo widget entra no fim da fileira.
+                       var data = store.data
+                       guard data.layout.count < WidgetLayout.maxCount else { return }
+                       data.widgets = data.layout + [WidgetConfig(kind)]
+                       store.replace(data)
                    })
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
@@ -53,9 +60,23 @@ struct IslandBody: View {
     var onReplace: ((WidgetConfig, WidgetKind) -> Void)?
     var onSelect: ((WidgetConfig) -> Void)?
     var selectedID: String?
+    /// Só na ilha de verdade: pôr um widget novo pelo "+" ao lado do botão de editar.
+    var onAdd: ((WidgetKind) -> Void)?
+    /// Só no snapshot: já desenha com a escolha do "+" aberta.
+    var pickerOpen = false
     var clips = true
     /// Um cartão está sendo arrastado: a ilha deixa de recortar para ele poder sair dela.
     @State private var dragging = false
+    /// O "+" foi clicado: as pílulas com os widgets que faltam cobrem a fileira.
+    @State private var adding = false
+
+    /// Tipos que ainda cabem na ilha; vazio com a ilha cheia (aí o "+" some).
+    private var addKinds: [WidgetKind] {
+        let layout = store.data.layout
+        guard onAdd != nil, layout.count < WidgetLayout.maxCount else { return [] }
+        let present = Set(layout.map(\.type))
+        return WidgetKind.allCases.filter { $0.allowsMany || !present.contains($0) }
+    }
 
     var body: some View {
         let target = geometry.size(for: state)
@@ -94,6 +115,7 @@ struct IslandBody: View {
         let contentScale = 0.8 + 0.2 * min(max(openness, 0), 1.08)
 
         let alert: IslandAlert? = { if case .alert(let a) = state { return a }; return nil }()
+        let showsPicker = (adding || pickerOpen) && !addKinds.isEmpty
 
         return ZStack(alignment: .top) {
             // Atrás da ilha: o bichinho sai de dentro dela, como de um esconderijo.
@@ -126,15 +148,44 @@ struct IslandBody: View {
                                 onSelect: onSelect, selectedID: selectedID)
                     .padding(.top, geometry.contentTop)
                     .frame(width: expandedSize.width, height: expandedSize.height, alignment: .top)
+                    .opacity(showsPicker ? 0.18 : 1)
+                    .blur(radius: showsPicker ? 6 : 0)
+                    .overlay {
+                        if showsPicker {
+                            AddPicker(kinds: addKinds, onPick: { kind in
+                                withAnimation(.spring(duration: 0.4, bounce: 0.25)) {
+                                    adding = false
+                                    onAdd?(kind)
+                                }
+                            }, onCancel: { withAnimation(.easeOut(duration: 0.15)) { adding = false } })
+                            .padding(.top, geometry.contentTop)
+                            .transition(.asymmetric(
+                                insertion: .scale(scale: 0.9).combined(with: .opacity)
+                                    .animation(.spring(duration: 0.35, bounce: 0.3)),
+                                removal: .opacity.animation(.easeOut(duration: 0.12))))
+                        }
+                    }
                     .overlay(alignment: .topTrailing) {
                         // Na faixa ao lado do notch, que fica livre com a ilha aberta.
-                        EditButton(action: onEdit)
-                            .frame(height: geometry.contentTop)
-                            .padding(.trailing, 16)
-                            .rise(isExpanded, 0)
+                        HStack(spacing: 6) {
+                            if !addKinds.isEmpty {
+                                AddButton(open: showsPicker) {
+                                    withAnimation(.spring(duration: 0.3, bounce: 0.3)) { adding.toggle() }
+                                }
+                                .transition(.scale(scale: 0.5).combined(with: .opacity))
+                            }
+                            EditButton(action: onEdit)
+                        }
+                        .frame(height: geometry.contentTop)
+                        .padding(.trailing, 16)
+                        .rise(isExpanded, 0)
                     }
                     .scaleEffect(contentScale, anchor: .top)
                     .allowsHitTesting(isExpanded)
+                    .onChange(of: isExpanded) { _, open in
+                        // A ilha fechou: da próxima vez ela abre nos widgets, não na escolha.
+                        if !open { adding = false }
+                    }
             }
             .frame(width: width, height: height, alignment: .top)
             .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: radius, bottomTrailingRadius: radius, style: .continuous)
@@ -419,7 +470,7 @@ struct ExpandedContent: View {
         let scale = WidgetLayout.scale(for: widgets, islandWidth: width)
         HStack(spacing: WidgetLayout.spacing) {
             if widgets.isEmpty {
-                Text(tr("Nenhum widget. Use o botão acima para escolher."))
+                Text(tr("Nenhum widget. Use o + acima para escolher."))
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(.white.opacity(0.5))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -623,18 +674,7 @@ private struct SwapTray: View {
         HStack(spacing: 6) {
             ForEach(kinds) { kind in
                 let on = highlighted == kind
-                HStack(spacing: 5) {
-                    SymbolIcon(name: kind.icon, size: 10.5, weight: .bold)
-                    if kinds.count <= 6 || on {
-                        Text(kind.label).font(.system(size: 11, weight: .semibold, design: .rounded))
-                    }
-                }
-                .foregroundStyle(on ? Color.black : .white.opacity(0.85))
-                .padding(.horizontal, 10)
-                .frame(height: 28)
-                .background(on ? Color.aqua : Color(white: 0.16), in: Capsule())
-                .overlay(Capsule().strokeBorder(Color.white.opacity(on ? 0 : 0.12), lineWidth: 1))
-                .shadow(color: .black.opacity(0.5), radius: 8, y: 4)
+                KindPill(kind: kind, on: on, showsLabel: kinds.count <= 6 || on)
                 .scaleEffect(on ? 1.12 : 1)
                 .background(GeometryReader { proxy in
                     Color.clear.preference(key: PillFramesKey.self, value: [kind: proxy.frame(in: .global)])
@@ -643,6 +683,103 @@ private struct SwapTray: View {
         }
         .fixedSize()
         .allowsHitTesting(false)
+    }
+}
+
+/// Uma pílula com o ícone e o nome de um tipo de widget (troca por arrasto e escolha pelo "+").
+private struct KindPill: View {
+    let kind: WidgetKind
+    let on: Bool
+    var showsLabel = true
+
+    var body: some View {
+        HStack(spacing: 5) {
+            SymbolIcon(name: kind.icon, size: 10.5, weight: .bold)
+            if showsLabel {
+                Text(kind.label).font(.system(size: 11, weight: .semibold, design: .rounded))
+            }
+        }
+        .foregroundStyle(on ? Color.black : .white.opacity(0.85))
+        .padding(.horizontal, 10)
+        .frame(height: 28)
+        .background(on ? Color.aqua : Color(white: 0.16), in: Capsule())
+        .overlay(Capsule().strokeBorder(Color.white.opacity(on ? 0 : 0.12), lineWidth: 1))
+        .shadow(color: .black.opacity(0.5), radius: 8, y: 4)
+    }
+}
+
+/// Aberto pelo "+" da ilha: os widgets que ainda cabem, por cima da fileira esmaecida.
+/// Clicar numa pílula põe o widget no fim; clicar fora volta para os widgets.
+private struct AddPicker: View {
+    let kinds: [WidgetKind]
+    let onPick: (WidgetKind) -> Void
+    let onCancel: () -> Void
+    @State private var hoverKind: WidgetKind?
+
+    var body: some View {
+        VStack(spacing: 10) {
+            WidgetTitle(text: tr("ADICIONAR WIDGET"), tint: .white.opacity(0.6))
+            PillFlow(spacing: 6) {
+                ForEach(kinds) { kind in
+                    let on = hoverKind == kind
+                    Button { onPick(kind) } label: {
+                        KindPill(kind: kind, on: on).contentShape(Capsule())
+                    }
+                    .buttonStyle(PressScaleStyle())
+                    .help(kind.summary)
+                    .onHover { inside in
+                        withAnimation(.easeOut(duration: 0.12)) {
+                            if inside { hoverKind = kind } else if hoverKind == kind { hoverKind = nil }
+                        }
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, WidgetLayout.margin)
+        .padding(.bottom, 12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.black.opacity(0.001))
+        .onTapGesture(perform: onCancel)
+    }
+}
+
+/// Pílulas em linhas centralizadas, quebrando quando a largura acaba.
+private struct PillFlow: Layout {
+    var spacing: CGFloat = 6
+
+    private func rows(_ subviews: Subviews, width: CGFloat) -> [(items: [(Int, CGSize)], width: CGFloat, height: CGFloat)] {
+        var rows: [(items: [(Int, CGSize)], width: CGFloat, height: CGFloat)] = []
+        for (index, subview) in subviews.enumerated() {
+            let size = subview.sizeThatFits(.unspecified)
+            if var last = rows.last, last.width + spacing + size.width <= width {
+                last.items.append((index, size))
+                last.width += spacing + size.width
+                last.height = max(last.height, size.height)
+                rows[rows.count - 1] = last
+            } else {
+                rows.append(([(index, size)], size.width, size.height))
+            }
+        }
+        return rows
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let rows = rows(subviews, width: proposal.width ?? .infinity)
+        let height = rows.map(\.height).reduce(0, +) + spacing * CGFloat(max(0, rows.count - 1))
+        return CGSize(width: rows.map(\.width).max() ?? 0, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var y = bounds.minY
+        for row in rows(subviews, width: bounds.width) {
+            var x = bounds.midX - row.width / 2
+            for (index, size) in row.items {
+                subviews[index].place(at: CGPoint(x: x, y: y + (row.height - size.height) / 2),
+                                      proposal: ProposedViewSize(size))
+                x += size.width + spacing
+            }
+            y += row.height + spacing
+        }
     }
 }
 
@@ -813,6 +950,30 @@ struct HabitRow: View {
     }
 }
 
+/// Ao lado do botão de editar, só com vaga livre: abre a escolha de um widget novo ali mesmo.
+struct AddButton: View {
+    let open: Bool
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "plus")
+                .font(.system(size: 10.5, weight: .bold))
+                .rotationEffect(.degrees(open ? 45 : 0))
+                .foregroundStyle(open ? Color.black : .white.opacity(hovering ? 0.95 : 0.5))
+                .frame(width: 24, height: 22)
+                .background(open ? Color.aqua : Color.white.opacity(hovering ? 0.18 : 0.09), in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(PressScaleStyle())
+        .help(open ? tr("Cancelar") : tr("Adicionar widget"))
+        .onHover { inside in
+            withAnimation(.easeOut(duration: 0.12)) { hovering = inside }
+        }
+    }
+}
+
 /// Botão discreto no canto da ilha aberta que abre a janela "Editar widgets".
 struct EditButton: View {
     let action: () -> Void
@@ -952,6 +1113,9 @@ enum Snapshot {
                 IslandBody(state: .alert(alert), geometry: geometry, store: store)
                 IslandBody(state: .expanded, geometry: geometry, store: store)
             }
+            // O "+" da ilha (com vaga livre) e a escolha aberta por ele.
+            IslandBody(state: .expanded, geometry: .preview, store: stores[0], onAdd: { _ in })
+            IslandBody(state: .expanded, geometry: .preview, store: stores[0], onAdd: { _ in }, pickerOpen: true)
             // Spotify: ilha fechada tocando, o widget tocando e o widget com o Spotify fechado.
             IslandBody(state: .closed, geometry: musicGeometry, store: music)
             HStack(spacing: 12) {

@@ -38,6 +38,11 @@ final class SpotifyMonitor: ObservableObject {
     /// Posição (s) em `positionDate`; a posição atual é extrapolada enquanto toca.
     private var position: Double = 0
     private var positionDate = Date()
+    /// Volume do Spotify (0–100), não o do Mac.
+    @Published private(set) var volume = 70
+    /// Quando o volume foi mudado por aqui: logo depois, a leitura do Spotify ainda pode trazer o valor antigo.
+    private var volumeSetDate = Date.distantPast
+    private var volumeSending = false
 
     var enabled = false {
         didSet {
@@ -126,12 +131,53 @@ final class SpotifyMonitor: ObservableObject {
             position = currentPosition()
             positionDate = Date()
             isPlaying.toggle()
+            // O Spotify ainda responde com o estado antigo por um instante: sem ignorar isso,
+            // o ícone voltaria e trocaria de novo (play e pause brigando no botão).
+            playSetDate = Date()
+            DispatchQueue.main.asyncAfter(deadline: .now() + Self.playSettle + 0.1) { [weak self] in self?.refresh() }
         }
         send("playpause")
     }
 
+    /// Quando o botão de tocar/pausar foi clicado aqui, e por quanto tempo vale o que ele pôs.
+    private var playSetDate = Date.distantPast
+    private static let playSettle: TimeInterval = 1
+
+    /// Estado vindo do Spotify; logo depois de um clique aqui, o do clique prevalece.
+    private func setPlaying(fromSpotify playing: Bool) {
+        guard Date().timeIntervalSince(playSetDate) > Self.playSettle else { return }
+        if isPlaying != playing { isPlaying = playing }
+    }
+
     func next() { send("next track") }
     func previous() { send("previous track") }
+
+    /// Muda na hora por aqui e manda ao Spotify; arrastando, só o valor mais recente segue.
+    func setVolume(_ value: Int) {
+        let value = min(max(value, 0), 100)
+        guard value != volume else { return }
+        volume = value
+        volumeSetDate = Date()
+        pushVolume()
+    }
+
+    func adjustVolume(by delta: Int) { setVolume(volume + delta) }
+
+    private func pushVolume() {
+        guard !previewMode, !volumeSending, Self.isRunning else { return }
+        let target = volume
+        volumeSending = true
+        queue.async {
+            var error: NSDictionary?
+            NSAppleScript(source: "tell application \"Spotify\" to set sound volume to \(target)")?.executeAndReturnError(&error)
+            let code = error?[NSAppleScript.errorNumber] as? Int
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                volumeSending = false
+                if code == -1743 { status = .denied } else if volume != target { pushVolume() }
+            }
+        }
+    }
 
     func openApp() {
         guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: Self.bundleID) else { return }
@@ -169,7 +215,7 @@ final class SpotifyMonitor: ObservableObject {
             set s to player state as string
             if s is "stopped" then return s
             set t to current track
-            return s & linefeed & (id of t) & linefeed & (name of t) & linefeed & (artist of t) & linefeed & (album of t) & linefeed & (duration of t) & linefeed & (player position as string) & linefeed & (artwork url of t)
+            return s & linefeed & (id of t) & linefeed & (name of t) & linefeed & (artist of t) & linefeed & (album of t) & linefeed & (duration of t) & linefeed & (player position as string) & linefeed & (artwork url of t) & linefeed & (sound volume as string)
         end tell
         """
         queue.async {
@@ -198,10 +244,15 @@ final class SpotifyMonitor: ObservableObject {
         let changed = new.id != track?.id && (track != nil || status == .idle)
         status = .loaded
         if track != new { track = new }
-        isPlaying = playing
+        setPlaying(fromSpotify: playing)
         if changed && playing { announce() }
         position = number(lines[6])
         positionDate = Date()
+        // O Spotify costuma devolver um a menos do que recebeu: diferença de 1 não conta.
+        if lines.count >= 9, let read = Int(lines[8]), abs(read - volume) > 1,
+           !volumeSending, Date().timeIntervalSince(volumeSetDate) > 1.5 {
+            volume = read
+        }
         loadArtwork(new.artworkURL)
     }
 
@@ -213,7 +264,7 @@ final class SpotifyMonitor: ObservableObject {
             track = nil; isPlaying = false
             return
         }
-        isPlaying = state == "Playing"
+        setPlaying(fromSpotify: state == "Playing")
         if let seconds = info["Playback Position"] as? Double {
             position = seconds
             positionDate = Date()
@@ -368,6 +419,8 @@ struct SpotifyWidget: View {
                 WidgetTitle(text: tr("TOCANDO AGORA"))
                 Spacer()
                 if spotify.status == .loaded {
+                    VolumeControl(spotify: spotify)
+                        .padding(.trailing, 4)
                     Equalizer(playing: spotify.isPlaying, tint: .spotifyGreen)
                         .frame(width: 14, height: 10)
                 }
@@ -438,6 +491,8 @@ struct SpotifyWidget: View {
             }
             .padding(.top, 6)
         }
+        // O volume pode ter mudado no próprio Spotify, que não avisa: confere ao abrir.
+        .onAppear { spotify.refresh() }
     }
 
     private func control(_ symbol: String, size: CGFloat, action: @escaping () -> Void) -> some View {
@@ -479,6 +534,136 @@ struct SpotifyWidget: View {
     static func time(_ seconds: Double) -> String {
         let s = Int(seconds.rounded(.down))
         return String(format: "%d:%02d", s / 60, s % 60)
+    }
+}
+
+/// Volume do Spotify: o alto-falante silencia ao clicar, a barrinha se arrasta, e rolar por cima muda aos poucos.
+private struct VolumeControl: View {
+    @ObservedObject var spotify: SpotifyMonitor
+    @State private var hovering = false
+    @State private var beforeMute = 50
+
+    private static let barWidth: CGFloat = 40
+    /// A linha do título é baixa: a área de clique sobra este tanto para cima e para baixo.
+    private static let reach: CGFloat = 7
+
+    var body: some View {
+        let volume = spotify.volume
+        let tint = Color.white.opacity(hovering ? 0.9 : 0.45)
+        HStack(spacing: 3) {
+            Button {
+                if volume > 0 { beforeMute = volume; spotify.setVolume(0) } else { spotify.setVolume(beforeMute) }
+            } label: {
+                Image(systemName: volume == 0 ? "speaker.slash.fill" : "speaker.wave.3.fill", variableValue: Double(volume) / 100)
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(tint)
+                    .frame(width: 15, height: 10, alignment: .leading)
+                    .padding(.vertical, Self.reach)
+                    .contentShape(Rectangle())
+                    .padding(.vertical, -Self.reach)
+            }
+            .buttonStyle(PressStyle())
+
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.white.opacity(0.12))
+                Capsule().fill(tint)
+                    .frame(width: volume > 0 ? max(3, Self.barWidth * CGFloat(volume) / 100) : 0)
+            }
+            .frame(width: Self.barWidth, height: 3)
+            .frame(height: 10)
+            .overlay(alignment: .leading) {
+                // Bolinha de arrastar: só aparece com o mouse em cima.
+                Circle().fill(Color.white)
+                    .frame(width: 7, height: 7)
+                    .offset(x: min(max(Self.barWidth * CGFloat(volume) / 100 - 3.5, 0), Self.barWidth - 7))
+                    .opacity(hovering ? 1 : 0)
+            }
+            .padding(.vertical, Self.reach)
+            .contentShape(Rectangle())
+            .horizontalDrag { fraction in spotify.setVolume(Int((fraction * 100).rounded())) }
+            .padding(.vertical, -Self.reach)
+        }
+        .animation(.snappy(duration: 0.12), value: volume)
+        .animation(.easeOut(duration: 0.12), value: hovering)
+        .onHover { hovering = $0 }
+        .scrubbable(drag: false, cursor: nil) { d, fine in spotify.adjustVolume(by: d * (fine ? 1 : 5)) }
+        .help(tr("Volume: role ou arraste · clique no alto-falante para silenciar"))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(tr("Volume"))
+        .accessibilityValue("\(volume)%")
+        .accessibilityAdjustableAction { direction in
+            spotify.adjustVolume(by: direction == .increment ? 5 : -5)
+        }
+    }
+}
+
+/// Clicar ou arrastar na horizontal por cima dá a posição do cursor na largura, de 0 a 1.
+///
+/// Pega o mouse direto no AppKit (como o `Scrubbable` faz com a rolagem): o cartão do widget tem
+/// um gesto de reordenar com prioridade, que tomaria um `DragGesture` do SwiftUI aqui dentro.
+private struct HorizontalDrag: ViewModifier {
+    let onChange: (CGFloat) -> Void
+    @State private var box = Box()
+
+    final class Box {
+        var onChange: ((CGFloat) -> Void)?
+        var monitor: Any?
+        /// Na janela, com a escala da ilha já aplicada.
+        var frame = CGRect.zero
+        var hovering = false
+        var tracking = false
+    }
+
+    func body(content: Content) -> some View {
+        let _ = (box.onChange = onChange)
+        content
+            .background(GeometryReader { proxy in
+                let frame = proxy.frame(in: .global)
+                Color.clear
+                    .onAppear { box.frame = frame }
+                    .onChange(of: frame) { _, new in box.frame = new }
+            })
+            .onHover { inside in
+                box.hovering = inside
+                if inside { start() } else if !box.tracking { stop() }
+            }
+            .onDisappear(perform: stop)
+    }
+
+    private func start() {
+        guard box.monitor == nil else { return }
+        let box = self.box
+        box.monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseDragged, .leftMouseUp]) { event in
+            switch event.type {
+            case .leftMouseDown where box.hovering:
+                box.tracking = true
+            case .leftMouseDragged where box.tracking:
+                break
+            case .leftMouseUp where box.tracking:
+                box.tracking = false
+                // Soltou fora da barra: já pode parar de ouvir.
+                if !box.hovering, let monitor = box.monitor { NSEvent.removeMonitor(monitor); box.monitor = nil }
+                return nil
+            default:
+                return event
+            }
+            if box.frame.width > 0 {
+                box.onChange?(min(max((event.locationInWindow.x - box.frame.minX) / box.frame.width, 0), 1))
+            }
+            return nil
+        }
+    }
+
+    private func stop() {
+        if let monitor = box.monitor { NSEvent.removeMonitor(monitor) }
+        box.monitor = nil
+        box.tracking = false
+    }
+}
+
+private extension View {
+    func horizontalDrag(_ onChange: @escaping (CGFloat) -> Void) -> some View {
+        modifier(HorizontalDrag(onChange: onChange))
     }
 }
 

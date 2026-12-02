@@ -6,6 +6,10 @@ import SwiftUI
 /// com um toque háptico no trackpad a cada passo. Segurar ⌥ pede passo fino.
 /// Enquanto o mouse está em cima, a rolagem não passa para a página.
 struct Scrubbable: ViewModifier {
+    /// Arrastar para cima e para baixo também muda. Desligado onde o arrasto já faz outra coisa.
+    var drag = true
+    /// Cursor enquanto o mouse está em cima.
+    var cursor: NSCursor? = .resizeUpDown
     /// +1 / −1 e se é passo fino (⌥).
     let step: (Int, Bool) -> Void
     @State private var box = Box()
@@ -42,14 +46,15 @@ struct Scrubbable: ViewModifier {
                             NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
                         }
                     }
-                    .onEnded { _ in box.dragged = 0 }
+                    .onEnded { _ in box.dragged = 0 },
+                including: drag ? .all : .subviews
             )
     }
 
     private func start() {
         guard box.monitor == nil else { return }
         let box = self.box
-        if !box.cursorPushed { NSCursor.resizeUpDown.push(); box.cursorPushed = true }
+        if let cursor, !box.cursorPushed { cursor.push(); box.cursorPushed = true }
         box.accumulated = 0
         box.monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { event in
             // A inércia depois de soltar os dedos passaria do ponto: só conta o gesto.
@@ -84,8 +89,8 @@ struct Scrubbable: ViewModifier {
 }
 
 extension View {
-    func scrubbable(_ step: @escaping (Int, Bool) -> Void) -> some View {
-        modifier(Scrubbable(step: step))
+    func scrubbable(drag: Bool = true, cursor: NSCursor? = .resizeUpDown, _ step: @escaping (Int, Bool) -> Void) -> some View {
+        modifier(Scrubbable(drag: drag, cursor: cursor, step: step))
     }
 }
 

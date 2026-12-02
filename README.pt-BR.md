@@ -21,7 +21,7 @@ App nativo para macOS, feito em SwiftUI. É um projeto pessoal, de código abert
   - **Relógio:** a hora e quanto do dia já passou.
   - **Pomodoro:** timer de foco e pausas, com o tempo aparecendo na ilha fechada.
   - **Claude:** o limite de uso do plano, na janela de 5 h e na semana.
-  - **Tocando agora:** a música do Spotify, com capa e controles.
+  - **Tocando agora:** a música do Spotify, com capa, controles e volume.
   - **Água:** os copos do dia, a meta e um lembrete para beber.
   - **Nota** e **Contagem:** pode haver mais de uma de cada.
 - **Editor de arrastar.**

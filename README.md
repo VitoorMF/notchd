@@ -23,7 +23,7 @@ The interface is available in **English** and **Brazilian Portuguese**, and foll
   - **Clock:** the time and how much of the day has passed.
   - **Pomodoro:** a focus and break timer, with the time showing on the closed island.
   - **Claude:** your plan's usage limit, for the 5-hour window and the week.
-  - **Now Playing:** the Spotify track, with cover art and controls.
+  - **Now Playing:** the Spotify track, with cover art, controls and volume.
   - **Water:** today's glasses, your goal and a reminder to drink.
   - **Note** and **Countdown:** you can have more than one of each.
 - **A drag-and-drop editor.**

@@ -134,7 +134,14 @@ final class IslandModel: ObservableObject {
     /// Abre a janela de edição (botão na ilha aberta).
     var onEdit: (() -> Void)?
     /// Ligado enquanto um widget é arrastado: a ilha fica aberta mesmo se o cursor sair dela.
-    var holdOpen = false
+    var holdOpen = false {
+        // Soltou o widget (em geral fora da ilha): ela espera um pouco antes de fechar,
+        // para dar para ver o resultado e voltar com o cursor.
+        didSet { if oldValue, !holdOpen { lingerUntil = Date().addingTimeInterval(Self.dropLinger) } }
+    }
+    /// Quanto a ilha fica aberta depois de um arrasto, com o cursor fora dela.
+    static let dropLinger: TimeInterval = 1.5
+    private var lingerUntil = Date.distantPast
 
     /// Abre com um leve quique; fecha seco, sem balanço.
     static let openSpring = Animation.spring(duration: 0.5, bounce: 0.3)
@@ -169,7 +176,7 @@ final class IslandModel: ObservableObject {
                 withAnimation(Self.closeSpring) { self.isHovering = false }
             }
             collapseWork = work
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.12, execute: work)
+            DispatchQueue.main.asyncAfter(deadline: .now() + max(0.12, lingerUntil.timeIntervalSinceNow), execute: work)
         }
     }
 
