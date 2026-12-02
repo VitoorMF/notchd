@@ -494,6 +494,23 @@
         }
       }
     },
+    "%lld % da janela já passou": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld % of the window has passed"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld % da janela já passou"
+          }
+        }
+      }
+    },
     "%lld %%": {
       "extractionState": "manual",
       "localizations": {

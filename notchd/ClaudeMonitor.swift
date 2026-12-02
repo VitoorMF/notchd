@@ -737,9 +737,9 @@ struct ClaudeWidget: View {
             } else { switch monitor.usage {
             case .ready(let session, let week):
                 Spacer(minLength: 0)
-                meter(tr("Sessão · 5 h"), session)
+                meter(tr("Sessão · 5 h"), session, window: 5 * 3600)
                 Spacer(minLength: 0)
-                meter(tr("Semana"), week)
+                meter(tr("Semana"), week, window: 7 * 86400)
                 Spacer(minLength: 0)
                 if monitor.renewalNotSaved {
                     Text(tr("Login renovado mas não gravado: o claude do Terminal vai pedir login."))
@@ -786,9 +786,12 @@ struct ClaudeWidget: View {
     }
 
     @ViewBuilder
-    private func meter(_ label: String, _ limit: ClaudeMonitor.Limit?) -> some View {
+    private func meter(_ label: String, _ limit: ClaudeMonitor.Limit?, window: TimeInterval) -> some View {
         if let limit {
             let color = tint(limit.percent)
+            // Quanto da janela já passou: o tracinho na barra mostra onde o uso estaria num ritmo
+            // constante. Barra antes dele, sobra folga; depois, o limite acaba antes de renovar.
+            let pace = limit.resetsAt.map { 1 - min(max($0.timeIntervalSince(now) / window, 0), 1) }
             VStack(alignment: .leading, spacing: 5) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(label)
@@ -803,6 +806,19 @@ struct ClaudeWidget: View {
                         .animation(.spring(duration: 0.4), value: limit.percent)
                 }
                 ThinBar(fraction: limit.percent / 100, tint: color, height: 5)
+                    .overlay {
+                        if let pace {
+                            GeometryReader { proxy in
+                                Capsule()
+                                    .fill(Color.white.opacity(0.9))
+                                    .frame(width: 2, height: 11)
+                                    .overlay(Capsule().strokeBorder(Color.black.opacity(0.55), lineWidth: 0.5).padding(-0.5))
+                                    .position(x: min(max(proxy.size.width * pace, 1), proxy.size.width - 1), y: proxy.size.height / 2)
+                                    .animation(.spring(duration: 0.55, bounce: 0.25), value: pace)
+                            }
+                            .accessibilityLabel(tr("\(Int((pace * 100).rounded())) % da janela já passou"))
+                        }
+                    }
                 Text(limit.resetsAt.map { ClaudeMonitor.resetText($0, now: now) } ?? tr("sem uso nesta janela"))
                     .font(.system(size: 9.5, weight: .medium))
                     .foregroundStyle(.white.opacity(0.45))
