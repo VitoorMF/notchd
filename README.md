@@ -29,6 +29,7 @@ The interface is available in **English** and **Brazilian Portuguese**, and foll
 - **A drag-and-drop editor.**
   - The real island sits at the top; below it, a tray with the widgets. Drag one onto the island to add it, or onto another widget to swap them.
   - On the island, drag sideways to reorder, or down to remove.
+  - With a free slot on the island, the **+** next to the edit button adds a widget right there, without opening the editor.
   - Click a widget to open its settings, with a live preview next to them and a dedicated editor for each: wheels for the Pomodoro, a day ruler for Heading to… and a timeline for the Schedule.
   - Dates and times change by scrolling over them (trackpad or mouse wheel) or by dragging up and down.
 - **The schedule as a timeline.**

@@ -27,6 +27,7 @@ App nativo para macOS, feito em SwiftUI. É um projeto pessoal, de código abert
 - **Editor de arrastar.**
   - No topo fica a ilha de verdade; embaixo, uma bandeja com os widgets. Arraste um para a ilha para pôr ou para cima de outro para trocar.
   - Na ilha, arraste para os lados para reordenar, ou para baixo para tirar.
+  - Com vaga livre na ilha, o **+** ao lado do botão de editar adiciona um widget ali mesmo, sem abrir o editor.
   - Clique num widget para abrir os ajustes dele, com a prévia ao vivo ao lado e um editor próprio para cada um: roletas no Pomodoro, uma régua de dias no Rumo a… e a linha do tempo na Agenda.
   - Datas e horas mudam rolando por cima (trackpad ou roda do mouse) ou arrastando para cima e para baixo.
 - **Agenda como linha do tempo.**
