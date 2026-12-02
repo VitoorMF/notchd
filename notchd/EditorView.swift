@@ -7,9 +7,9 @@ extension WidgetKind {
         switch self {
         case .today: return "calendar"
         case .habits: return "checklist"
-        case .agenda: return "clock.fill"
+        case .agenda: return "calendar.day.timeline.left"
         case .week: return "chart.bar.fill"
-        case .clock: return "deskclock.fill"
+        case .clock: return "clock.fill"
         case .pomodoro: return "timer"
         case .claude: return SymbolIcon.claude
         case .spotify: return SymbolIcon.spotify
