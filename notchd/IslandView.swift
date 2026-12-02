@@ -7,6 +7,7 @@ struct IslandView: View {
     @ObservedObject var model: IslandModel
     @ObservedObject var store: RoutineStore
     @ObservedObject var buddy: Buddy
+    @ObservedObject private var updates = UpdateChecker.shared
 
     init(model: IslandModel, store: RoutineStore) {
         self.model = model
@@ -16,6 +17,7 @@ struct IslandView: View {
 
     var body: some View {
         IslandBody(state: model.state, geometry: model.geometry, store: store, buddy: buddy.mood,
+                   update: updates.available,
                    onEdit: { model.onEdit?() }, onDragChange: { model.holdOpen = $0 },
                    onRemove: { config in
                        // Arrastou o widget para fora da ilha: sai do layout (e do dados.json).
@@ -51,6 +53,8 @@ struct IslandBody: View {
     @ObservedObject var store: RoutineStore
     /// Bichinho do Claude pendurado embaixo da ilha (não muda o tamanho dela).
     var buddy: Buddy.Mood? = nil
+    /// Versão nova publicada: enquanto houver, a ilha aberta mostra uma pílula que leva até ela.
+    var update: UpdateChecker.Update? = nil
     var onEdit: () -> Void = {}
     var onDragChange: (Bool) -> Void = { _ in }
     /// Só no editor (prévia): escala da prévia, tirar arrastando para baixo e sem recorte,
@@ -179,6 +183,15 @@ struct IslandBody: View {
                         .frame(height: geometry.contentTop)
                         .padding(.trailing, 16)
                         .rise(isExpanded, 0)
+                    }
+                    .overlay(alignment: .topLeading) {
+                        // Do outro lado do notch, para não disputar espaço com os botões.
+                        if let update {
+                            UpdateButton(version: update.version) { NSWorkspace.shared.open(update.url) }
+                                .frame(height: geometry.contentTop)
+                                .padding(.leading, 16)
+                                .rise(isExpanded, 0)
+                        }
                     }
                     .scaleEffect(contentScale, anchor: .top)
                     .allowsHitTesting(isExpanded)
@@ -950,6 +963,36 @@ struct HabitRow: View {
     }
 }
 
+/// Fica na ilha aberta enquanto houver versão nova: o aviso das laterais dura 4 s e passa
+/// fácil despercebido. Clicar abre a página da Release.
+struct UpdateButton: View {
+    let version: String
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                Image(systemName: "arrow.down")
+                    .font(.system(size: 9, weight: .heavy))
+                Text(version)
+                    .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+            }
+            .foregroundStyle(Color.aqua.opacity(hovering ? 1 : 0.85))
+            .padding(.horizontal, 8)
+            .frame(height: 22)
+            .background(Color.aqua.opacity(hovering ? 0.26 : 0.16), in: Capsule())
+            .contentShape(Capsule())
+        }
+        .buttonStyle(PressScaleStyle())
+        .help(tr("Baixar o notchd \(version)…"))
+        .onHover { inside in
+            withAnimation(.easeOut(duration: 0.12)) { hovering = inside }
+        }
+    }
+}
+
 /// Ao lado do botão de editar, só com vaga livre: abre a escolha de um widget novo ali mesmo.
 struct AddButton: View {
     let open: Bool
@@ -1114,7 +1157,8 @@ enum Snapshot {
                 IslandBody(state: .expanded, geometry: geometry, store: store)
             }
             // O "+" da ilha (com vaga livre) e a escolha aberta por ele.
-            IslandBody(state: .expanded, geometry: .preview, store: stores[0], onAdd: { _ in })
+            IslandBody(state: .expanded, geometry: .preview, store: stores[0],
+                       update: .init(version: "1.3", url: UpdateChecker.releasesPage), onAdd: { _ in })
             IslandBody(state: .expanded, geometry: .preview, store: stores[0], onAdd: { _ in }, pickerOpen: true)
             // Spotify: ilha fechada tocando, o widget tocando e o widget com o Spotify fechado.
             IslandBody(state: .closed, geometry: musicGeometry, store: music)
